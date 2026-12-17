@@ -1,0 +1,151 @@
+{
+  "name": "react-file-preview",
+  "displayName": "React File Preview",
+  "description": "Ikona w pasku bocznym, która renderuje podgląd wybranego komponentu React z projektu.",
+  "version": "0.1.0",
+  "publisher": "zsern-enterprises",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Visualization",
+    "Other"
+  ],
+  "main": "./src/extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "reactPreview",
+          "title": "React Preview",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "reactPreview": [
+        {
+          "type": "webview",
+          "id": "reactPreview.view",
+          "name": "Podgląd"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "reactPreview.pickFile",
+        "title": "Wybierz plik do podglądu",
+        "category": "React Preview",
+        "icon": "$(file-code)"
+      },
+      {
+        "command": "reactPreview.refresh",
+        "title": "Odśwież podgląd",
+        "category": "React Preview",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "reactPreview.openInPanel",
+        "title": "Otwórz podgląd w edytorze",
+        "category": "React Preview",
+        "icon": "$(open-preview)"
+      },
+      {
+        "command": "reactPreview.openSource",
+        "title": "Otwórz plik źródłowy",
+        "category": "React Preview",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "reactPreview.previewThisFile",
+        "title": "Pokaż w React Preview",
+        "category": "React Preview"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "reactPreview.pickFile",
+          "when": "view == reactPreview.view",
+          "group": "navigation@1"
+        },
+        {
+          "command": "reactPreview.refresh",
+          "when": "view == reactPreview.view",
+          "group": "navigation@2"
+        },
+        {
+          "command": "reactPreview.openInPanel",
+          "when": "view == reactPreview.view",
+          "group": "navigation@3"
+        },
+        {
+          "command": "reactPreview.openSource",
+          "when": "view == reactPreview.view",
+          "group": "navigation@4"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "reactPreview.previewThisFile",
+          "when": "resourceExtname =~ /^\\.(jsx|tsx|js|ts)$/",
+          "group": "navigation@99"
+        }
+      ],
+      "editor/title/context": [
+        {
+          "command": "reactPreview.previewThisFile",
+          "when": "resourceExtname =~ /^\\.(jsx|tsx|js|ts)$/"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "reactPreview.previewThisFile",
+          "when": "false"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "React Preview",
+      "properties": {
+        "reactPreview.file": {
+          "type": "string",
+          "default": "src/App.jsx",
+          "markdownDescription": "Ścieżka (względem katalogu głównego projektu) do pliku z komponentem React, którego podgląd ma się pokazywać. Renderowany jest eksport `default`, a gdy go brak, pierwszy eksportowany komponent."
+        },
+        "reactPreview.extraImports": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "markdownDescription": "Dodatkowe pliki lub moduły ładowane przed komponentem, np. style globalne: `src/index.css`, `bootstrap/dist/css/bootstrap.min.css`."
+        },
+        "reactPreview.autoRefresh": {
+          "type": "boolean",
+          "default": true,
+          "description": "Odświeżaj podgląd automatycznie po zapisaniu pliku w projekcie."
+        },
+        "reactPreview.background": {
+          "type": "string",
+          "default": "#ffffff",
+          "description": "Kolor tła podglądu (komponenty zwykle zakładają białe tło przeglądarki)."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "package": "vsce package",
+    "test": "node test/bundle-test.js",
+    "test:integration": "node test/run-integration.js"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "devDependencies": {
+    "@vscode/test-electron": "^4.0.0",
+    "@vscode/vsce": "^4.1.1"
+  }
+}

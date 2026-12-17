@@ -1,0 +1,302 @@
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vscode = require('vscode');
+const { bundleComponent, describeError } = require('./bundler');
+const { previewHtml, messageHtml, escapeHtml } = require('./html');
+
+const CONFIG = 'reactPreview';
+const SOURCE_GLOB = '**/*.{jsx,tsx,js,ts}';
+const SOURCE_EXCLUDE = '**/{node_modules,dist,build,out,.next,coverage}/**';
+
+/** Nearest folder containing package.json, walking up from `file` but not past `stopAt`. */
+function findProjectRoot(file, stopAt) {
+  let dir = path.dirname(file);
+  const stop = path.resolve(stopAt);
+  for (;;) {
+    if (fs.existsSync(path.join(dir, 'package.json'))) return dir;
+    if (path.resolve(dir) === stop) return stop;
+    const parent = path.dirname(dir);
+    if (parent === dir) return stop;
+    dir = parent;
+  }
+}
+
+class PreviewController {
+  constructor(context) {
+    this.context = context;
+    /** @type {vscode.WebviewView | undefined} */
+    this.view = undefined;
+    /** @type {Set<vscode.WebviewPanel>} */
+    this.panels = new Set();
+    /** Last successful/failed render, re-used for newly opened webviews. */
+    this.state = { kind: 'idle' };
+    this.inputs = new Set();
+    this.renderSeq = 0;
+    this.output = vscode.window.createOutputChannel('React Preview');
+  }
+
+  // ---- target file -------------------------------------------------------
+
+  workspaceFolder() {
+    const folders = vscode.workspace.workspaceFolders;
+    return folders && folders.length ? folders[0] : undefined;
+  }
+
+  /** Absolute path of the file to preview, or undefined when no folder is open. */
+  targetFile() {
+    const folder = this.workspaceFolder();
+    if (!folder) return undefined;
+    const configured = vscode.workspace.getConfiguration(CONFIG, folder.uri).get('file') || '';
+    if (!configured) return undefined;
+    return path.isAbsolute(configured) ? configured : path.join(folder.uri.fsPath, configured);
+  }
+
+  async setTargetFile(uri) {
+    const folder = vscode.workspace.getWorkspaceFolder(uri) || this.workspaceFolder();
+    if (!folder) {
+      vscode.window.showWarningMessage('Otwórz folder projektu React, aby korzystać z podglądu.');
+      return;
+    }
+    const rel = path.relative(folder.uri.fsPath, uri.fsPath).replace(/\\/g, '/');
+    const value = rel.startsWith('..') ? uri.fsPath : rel;
+    await vscode.workspace
+      .getConfiguration(CONFIG, folder.uri)
+      .update('file', value, vscode.ConfigurationTarget.Workspace);
+    // onDidChangeConfiguration triggers the render
+  }
+
+  async pickFile() {
+    const folder = this.workspaceFolder();
+    if (!folder) {
+      vscode.window.showWarningMessage('Otwórz folder projektu React, aby korzystać z podglądu.');
+      return;
+    }
+    const files = await vscode.workspace.findFiles(SOURCE_GLOB, SOURCE_EXCLUDE, 5000);
+    const current = this.targetFile();
+    const items = files
+      .map((uri) => {
+        const rel = vscode.workspace.asRelativePath(uri, false);
+        return {
+          label: path.basename(uri.fsPath),
+          description: path.dirname(rel) === '.' ? '' : path.dirname(rel),
+          detail: current && path.resolve(current) === path.resolve(uri.fsPath) ? 'aktualnie wybrany' : undefined,
+          uri,
+          // components first: .jsx/.tsx and capitalised file names
+          rank: (/\.(jsx|tsx)$/.test(uri.fsPath) ? 0 : 2) + (/^[A-Z]/.test(path.basename(uri.fsPath)) ? 0 : 1),
+        };
+      })
+      .sort((a, b) => a.rank - b.rank || (a.description + a.label).localeCompare(b.description + b.label));
+
+    const picked = await vscode.window.showQuickPick(items, {
+      title: 'React Preview: wybierz plik z komponentem',
+      placeHolder: 'Zacznij pisać nazwę pliku…',
+      matchOnDescription: true,
+    });
+    if (picked) await this.setTargetFile(picked.uri);
+  }
+
+  async openSource() {
+    const file = this.targetFile();
+    if (!file || !fs.existsSync(file)) {
+      vscode.window.showWarningMessage('Wybrany plik nie istnieje. Wybierz inny plik do podglądu.');
+      return;
+    }
+    await vscode.window.showTextDocument(vscode.Uri.file(file), { preview: false });
+  }
+
+  // ---- webviews ----------------------------------------------------------
+
+  webviewOptions() {
+    const folder = this.workspaceFolder();
+    return {
+      enableScripts: true,
+      localResourceRoots: folder ? [folder.uri, this.context.extensionUri] : [this.context.extensionUri],
+    };
+  }
+
+  resolveWebviewView(view) {
+    this.view = view;
+    view.webview.options = this.webviewOptions();
+    view.onDidDispose(() => {
+      if (this.view === view) this.view = undefined;
+    });
+    view.onDidChangeVisibility(() => {
+      if (view.visible && this.stale) this.render();
+    });
+    this.render();
+  }
+
+  openInPanel() {
+    const file = this.targetFile();
+    const panel = vscode.window.createWebviewPanel(
+      'reactPreview.panel',
+      file ? `Podgląd: ${path.basename(file)}` : 'React Preview',
+      vscode.ViewColumn.Beside,
+      { ...this.webviewOptions(), retainContextWhenHidden: true },
+    );
+    panel.iconPath = vscode.Uri.joinPath(this.context.extensionUri, 'media', 'icon.svg');
+    this.panels.add(panel);
+    panel.onDidDispose(() => this.panels.delete(panel));
+    this.paint(panel.webview);
+  }
+
+  webviews() {
+    const list = [];
+    if (this.view) list.push(this.view.webview);
+    this.panels.forEach((p) => list.push(p.webview));
+    return list;
+  }
+
+  /** Writes the current state into one webview. */
+  paint(webview) {
+    const cspSource = webview.cspSource;
+    const s = this.state;
+    let html;
+    switch (s.kind) {
+      case 'ok':
+        html = previewHtml({
+          js: s.js,
+          css: s.css,
+          cspSource,
+          background: vscode.workspace.getConfiguration(CONFIG).get('background'),
+        });
+        break;
+      case 'no-folder':
+        html = messageHtml({
+          cspSource,
+          title: 'Brak otwartego projektu',
+          body: 'Otwórz folder z projektem React (Plik → Otwórz folder).',
+        });
+        break;
+      case 'no-file':
+        html = messageHtml({
+          cspSource,
+          title: 'Nie wybrano pliku',
+          body: 'Kliknij ikonę <b>Wybierz plik do podglądu</b> na pasku tego widoku albo ustaw <code>reactPreview.file</code> w ustawieniach.',
+        });
+        break;
+      case 'loading':
+        html = messageHtml({ cspSource, title: 'Buduję podgląd…', body: escapeHtml(s.file || '') });
+        break;
+      case 'error':
+      default:
+        html = messageHtml({
+          cspSource,
+          title: s.title || 'Nie udało się zbudować podglądu',
+          body: s.file ? `<code>${escapeHtml(s.file)}</code>` : '',
+          details: s.details,
+        });
+    }
+    webview.html = html;
+  }
+
+  paintAll() {
+    for (const w of this.webviews()) this.paint(w);
+    const file = this.targetFile();
+    if (this.view) this.view.description = file ? path.basename(file) : undefined;
+    for (const p of this.panels) p.title = file ? `Podgląd: ${path.basename(file)}` : 'React Preview';
+  }
+
+  // ---- rendering ---------------------------------------------------------
+
+  async render() {
+    if (!this.view && this.panels.size === 0) return;
+    if (this.view && !this.view.visible && this.panels.size === 0) {
+      this.stale = true; // render when the sidebar becomes visible
+      return;
+    }
+    this.stale = false;
+    const seq = ++this.renderSeq;
+
+    const folder = this.workspaceFolder();
+    if (!folder) {
+      this.state = { kind: 'no-folder' };
+      return this.paintAll();
+    }
+    const file = this.targetFile();
+    if (!file) {
+      this.state = { kind: 'no-file' };
+      return this.paintAll();
+    }
+    const rel = vscode.workspace.asRelativePath(file, false);
+
+    if (this.state.kind !== 'ok') {
+      this.state = { kind: 'loading', file: rel };
+      this.paintAll();
+    }
+
+    const cfg = vscode.workspace.getConfiguration(CONFIG, folder.uri);
+    const root = findProjectRoot(file, folder.uri.fsPath);
+    const started = Date.now();
+    try {
+      const result = await bundleComponent({
+        root,
+        file,
+        extraImports: cfg.get('extraImports') || [],
+      });
+      if (seq !== this.renderSeq) return; // a newer render started meanwhile
+      this.inputs = new Set(result.inputs.map((p) => path.normalize(p).toLowerCase()));
+      this.state = { kind: 'ok', js: result.js, css: result.css, file: rel };
+      this.output.appendLine(`[${new Date().toLocaleTimeString()}] ${rel}: zbudowano w ${Date.now() - started} ms`);
+      result.warnings.forEach((w) => this.output.appendLine(`  ostrzeżenie: ${w}`));
+    } catch (err) {
+      if (seq !== this.renderSeq) return;
+      this.inputs = new Set();
+      const details = describeError(err);
+      const title =
+        err.kind === 'missing-file'
+          ? 'Nie znaleziono pliku'
+          : err.kind === 'no-react'
+            ? 'Brak Reacta w projekcie'
+            : 'Nie udało się zbudować podglądu';
+      this.state = { kind: 'error', title, details, file: rel };
+      this.output.appendLine(`[${new Date().toLocaleTimeString()}] ${rel}: błąd\n${details}`);
+    }
+    this.paintAll();
+  }
+
+  /** Re-render after a save when the file belongs to the current preview (or the last build failed). */
+  onSaved(doc) {
+    if (!vscode.workspace.getConfiguration(CONFIG).get('autoRefresh')) return;
+    if (doc.uri.scheme !== 'file') return;
+    const p = path.normalize(doc.uri.fsPath).toLowerCase();
+    const relevant = this.state.kind !== 'ok' || this.inputs.has(p);
+    if (!relevant) return;
+    clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => this.render(), 150);
+  }
+}
+
+function activate(context) {
+  const controller = new PreviewController(context);
+
+  context.subscriptions.push(
+    controller.output,
+    vscode.window.registerWebviewViewProvider('reactPreview.view', controller, {
+      webviewOptions: { retainContextWhenHidden: true },
+    }),
+    vscode.commands.registerCommand('reactPreview.pickFile', () => controller.pickFile()),
+    vscode.commands.registerCommand('reactPreview.refresh', () => controller.render()),
+    vscode.commands.registerCommand('reactPreview.openInPanel', () => controller.openInPanel()),
+    vscode.commands.registerCommand('reactPreview.openSource', () => controller.openSource()),
+    vscode.commands.registerCommand('reactPreview.previewThisFile', async (uri) => {
+      const target = uri || (vscode.window.activeTextEditor && vscode.window.activeTextEditor.document.uri);
+      if (!target) return;
+      await controller.setTargetFile(target);
+      await vscode.commands.executeCommand('reactPreview.view.focus');
+    }),
+    vscode.workspace.onDidSaveTextDocument((doc) => controller.onSaved(doc)),
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration(CONFIG)) controller.render();
+    }),
+    vscode.workspace.onDidChangeWorkspaceFolders(() => controller.render()),
+  );
+
+  return { controller }; // used by the integration test
+}
+
+function deactivate() {}
+
+module.exports = { activate, deactivate, findProjectRoot };

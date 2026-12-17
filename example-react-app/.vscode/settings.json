@@ -1,0 +1,4 @@
+{
+  "reactPreview.file": "src/App.jsx",
+  "reactPreview.extraImports": ["bootstrap/dist/css/bootstrap.min.css"]
+}
