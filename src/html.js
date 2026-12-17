@@ -29,21 +29,51 @@ const BASE_STYLE = `
   html, body { margin: 0; padding: 0; }
   #__rp-error {
     display: none; margin: 0; padding: 10px 12px; white-space: pre-wrap; word-break: break-word;
-    font: 12px/1.45 var(--vscode-editor-font-family, Consolas, monospace);
-    color: var(--vscode-errorForeground, #f14c4c);
-    background: var(--vscode-inputValidation-errorBackground, rgba(241,76,76,.1));
-    border-bottom: 1px solid var(--vscode-inputValidation-errorBorder, #be1100);
+    font: 12px/1.5 Consolas, "Courier New", monospace;
+    color: #5c0b0b; background: #fde8e8; border-bottom: 1px solid #f1aeb5; border-left: 4px solid #dc3545;
   }
   #__rp-error.visible { display: block; }
-  .__rp-message {
-    padding: 12px; font-family: var(--vscode-font-family, sans-serif); font-size: 13px;
-    color: var(--vscode-foreground, #ccc);
+`;
+
+/**
+ * VS Code puts its own stylesheet at the top of every webview (13px editor font, theme colours, a dark
+ * background under <code>, link and blockquote colours…). In the preview the page must look like in a
+ * browser, so these rules undo it back to the browser defaults. They come after VS Code's rules (same
+ * specificity, later wins) and before the project's CSS, which still overrides them.
+ */
+const PREVIEW_RESET = `
+  body { font-family: revert; font-size: revert; font-weight: revert; line-height: revert; }
+  a, a code, a:hover { color: revert; }
+  a:focus, input:focus, select:focus, textarea:focus { outline: revert; outline-offset: revert; }
+  code { font-family: revert; color: revert; background-color: revert; padding: revert; border-radius: revert; }
+  blockquote { background: revert; border-color: revert; }
+  kbd { font-family: revert; color: revert; background-color: revert; border: revert; border-radius: revert;
+    box-shadow: revert; padding: revert; vertical-align: revert; }
+  img, video { max-width: revert; max-height: revert; }
+`;
+
+const MESSAGE_STYLE = `
+  body {
+    padding: 16px; box-sizing: border-box;
+    font-family: var(--vscode-font-family, system-ui, sans-serif); font-size: var(--vscode-font-size, 13px);
+    line-height: 1.5; color: var(--vscode-foreground, #ccc);
   }
-  .__rp-message code { font-family: var(--vscode-editor-font-family, monospace); }
+  .__rp-message { max-width: 560px; }
+  .__rp-message strong { display: block; font-size: 1.15em; font-weight: 600; margin-bottom: 6px; }
+  .__rp-message p { margin: 0 0 8px; color: var(--vscode-descriptionForeground, inherit); }
+  .__rp-message b { color: var(--vscode-foreground, inherit); }
+  .__rp-message code {
+    font-family: var(--vscode-editor-font-family, Consolas, monospace); font-size: .95em;
+    padding: 1px 5px; border-radius: 4px; word-break: break-all;
+    color: var(--vscode-textPreformat-foreground, inherit);
+    background: var(--vscode-textPreformat-background, rgba(128,128,128,.2));
+  }
   .__rp-message pre {
-    white-space: pre-wrap; word-break: break-word; margin: 8px 0 0;
-    font: 12px/1.45 var(--vscode-editor-font-family, monospace);
-    color: var(--vscode-errorForeground, #f14c4c);
+    white-space: pre-wrap; word-break: break-word; margin: 10px 0 0; padding: 10px 12px; border-radius: 4px;
+    font: 12px/1.5 var(--vscode-editor-font-family, Consolas, monospace);
+    color: var(--vscode-foreground, inherit);
+    background: var(--vscode-textCodeBlock-background, rgba(128,128,128,.12));
+    border-left: 3px solid var(--vscode-errorForeground, #f14c4c);
   }
 `;
 
@@ -71,8 +101,8 @@ function previewHtml({ js, css, scripts = [], cspSource, background, designer })
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="${csp(cspSource, nonce)}">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<style>${BASE_STYLE}
-  body { background: ${escapeHtml(background || '#ffffff')}; color: #000; }
+<style>${BASE_STYLE}${PREVIEW_RESET}
+  body { background: ${escapeHtml(background || '#ffffff')}; color: #000; min-height: 100vh; }
 </style>
 <style>${escapeTagContent(css || '', 'style')}</style>
 </head>
@@ -111,7 +141,8 @@ function messageHtml({ cspSource, title, body, details }) {
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="${csp(cspSource, nonce)}">
-<style>${BASE_STYLE}</style>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>${BASE_STYLE}${MESSAGE_STYLE}</style>
 </head>
 <body>
 <div class="__rp-message">

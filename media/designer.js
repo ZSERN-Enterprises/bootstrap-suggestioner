@@ -21,35 +21,65 @@
   root.innerHTML =
     '<style>' +
     ':host { all: initial; }' +
-    '.palette { position: fixed; z-index: 2147483646; box-sizing: border-box; overflow-y: auto; overflow-x: hidden;' +
-    '  background: var(--vscode-sideBar-background, #252526); color: var(--vscode-foreground, #ccc);' +
-    '  font: 12px/1.4 var(--vscode-font-family, sans-serif); border-color: var(--vscode-panel-border, #444); }' +
-    '.palette.side { left: 0; top: 0; bottom: 0; width: 180px; border-right: 1px solid; }' +
-    '.palette.top { left: 0; right: 0; top: 0; max-height: 45vh; border-bottom: 1px solid; }' +
-    '.head { position: sticky; top: 0; padding: 6px; background: inherit; display: flex; gap: 6px; align-items: center; }' +
-    '.head strong { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; opacity: .8; white-space: nowrap; }' +
-    'input { flex: 1; min-width: 0; box-sizing: border-box; padding: 3px 6px; font: inherit; color: var(--vscode-input-foreground, #ccc);' +
-    '  background: var(--vscode-input-background, #3c3c3c); border: 1px solid var(--vscode-input-border, transparent); outline: none; }' +
+    '.palette { position: fixed; z-index: 2147483646; box-sizing: border-box; display: flex; flex-direction: column;' +
+    '  background: var(--vscode-sideBar-background, #252526); color: var(--vscode-sideBar-foreground, var(--vscode-foreground, #cccccc));' +
+    '  font-family: var(--vscode-font-family, system-ui, "Segoe UI", sans-serif); font-size: 13px; line-height: 1.45;' +
+    '  border: 0 solid var(--vscode-sideBar-border, var(--vscode-panel-border, rgba(128,128,128,.35)));' +
+    '  box-shadow: 0 0 8px rgba(0,0,0,.25); }' +
+    '.palette * { box-sizing: border-box; }' +
+    '.palette.side { left: 0; top: 0; bottom: 0; width: 210px; border-right-width: 1px; }' +
+    '.palette.top { left: 0; right: 0; top: 0; max-height: 42vh; border-bottom-width: 1px; }' +
+    '.palette.collapsed .list, .palette.collapsed .status, .palette.collapsed input { display: none; }' +
+    '.head { flex: none; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;' +
+    '  border-bottom: 1px solid var(--vscode-sideBarSectionHeader-border, rgba(128,128,128,.25)); }' +
+    '.top .head { flex-direction: row; align-items: center; }' +
+    '.title { display: flex; align-items: center; justify-content: space-between; gap: 8px; white-space: nowrap; }' +
+    '.title strong { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;' +
+    '  color: var(--vscode-sideBarTitle-foreground, inherit); }' +
+    'button { font: inherit; font-size: 12px; cursor: pointer; padding: 1px 8px; border-radius: 3px; line-height: 1.5;' +
+    '  color: var(--vscode-button-secondaryForeground, inherit); background: var(--vscode-button-secondaryBackground, rgba(128,128,128,.2));' +
+    '  border: 1px solid var(--vscode-button-border, transparent); }' +
+    'button:hover { background: var(--vscode-button-secondaryHoverBackground, rgba(128,128,128,.3)); }' +
+    'button:focus-visible { outline: 1px solid var(--vscode-focusBorder, #007fd4); outline-offset: 1px; }' +
+    '.side button.toggle { display: none; }' +
+    'input { width: 100%; min-width: 0; padding: 4px 8px; font: inherit; border-radius: 2px;' +
+    '  color: var(--vscode-input-foreground, #cccccc); background: var(--vscode-input-background, #3c3c3c);' +
+    '  border: 1px solid var(--vscode-input-border, rgba(128,128,128,.4)); outline: none; }' +
+    'input::placeholder { color: var(--vscode-input-placeholderForeground, rgba(204,204,204,.6)); }' +
     'input:focus { border-color: var(--vscode-focusBorder, #007fd4); }' +
-    '.cat { padding: 6px 8px 2px; font-size: 11px; font-weight: 600; opacity: .7; }' +
-    '.items { display: flex; flex-direction: column; padding: 0 4px 4px; }' +
-    '.top .items { flex-direction: row; flex-wrap: wrap; gap: 3px; }' +
-    '.item { padding: 3px 6px; border-radius: 3px; cursor: grab; user-select: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 1px solid transparent; }' +
-    '.top .item { border-color: var(--vscode-panel-border, #444); }' +
-    '.item:hover { background: var(--vscode-list-hoverBackground, #2a2d2e); }' +
-    '.item .js { opacity: .6; font-size: 10px; margin-left: 4px; }' +
-    '.status { padding: 6px 8px; font-size: 11px; opacity: .85; }' +
-    '.status.error { color: var(--vscode-errorForeground, #f48771); opacity: 1; }' +
+    '.list { flex: 1 1 auto; overflow-y: auto; overflow-x: hidden; padding-bottom: 6px; min-height: 0; }' +
+    '.cat { padding: 10px 10px 4px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;' +
+    '  color: var(--vscode-sideBarSectionHeader-foreground, inherit); opacity: .85; }' +
+    '.items { display: flex; flex-direction: column; gap: 1px; padding: 0 6px; }' +
+    '.top .items { flex-direction: row; flex-wrap: wrap; gap: 4px; }' +
+    '.item { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 3px; cursor: grab; user-select: none;' +
+    '  white-space: nowrap; border: 1px solid transparent; }' +
+    '.item .label { overflow: hidden; text-overflow: ellipsis; flex: 1 1 auto; }' +
+    '.top .item { border-color: var(--vscode-panel-border, rgba(128,128,128,.4)); background: var(--vscode-input-background, rgba(128,128,128,.12)); }' +
+    '.item:hover { background: var(--vscode-list-hoverBackground, #2a2d2e); color: var(--vscode-list-hoverForeground, inherit);' +
+    '  border-color: var(--vscode-focusBorder, #007fd4); }' +
+    '.item:active { cursor: grabbing; }' +
+    '.item .js { flex: none; font-size: 10px; font-weight: 600; line-height: 1.4; padding: 0 5px; border-radius: 8px;' +
+    '  color: var(--vscode-badge-foreground, #fff); background: var(--vscode-badge-background, #4d4d4d); }' +
+    '.empty { padding: 10px; opacity: .8; }' +
+    '.status { flex: none; padding: 8px 10px; font-size: 12px; color: var(--vscode-descriptionForeground, inherit);' +
+    '  border-top: 1px solid var(--vscode-sideBarSectionHeader-border, rgba(128,128,128,.25)); }' +
+    '.top .status { padding: 4px 10px; }' +
+    '.status.error { display: block; color: var(--vscode-errorForeground, #f48771); }' +
     '.box { position: fixed; z-index: 2147483645; pointer-events: none; display: none; box-sizing: border-box; }' +
     '.box.inside { outline: 2px dashed #0d6efd; background: rgba(13,110,253,.08); }' +
     '.box.hover { outline: 1px solid rgba(13,110,253,.7); }' +
     '.box.selected { outline: 2px solid #0d6efd; }' +
     '.line { position: fixed; z-index: 2147483645; pointer-events: none; display: none; height: 3px; background: #0d6efd; border-radius: 2px; }' +
-    '.tag { position: fixed; z-index: 2147483646; pointer-events: none; display: none; padding: 1px 5px; font: 11px/1.4 var(--vscode-editor-font-family, monospace);' +
-    '  background: #0d6efd; color: #fff; border-radius: 2px; white-space: nowrap; }' +
+    '.tag { position: fixed; z-index: 2147483646; pointer-events: none; display: none; padding: 2px 6px;' +
+    '  font: 12px/1.4 var(--vscode-editor-font-family, Consolas, monospace);' +
+    '  background: #0d6efd; color: #fff; border-radius: 3px; white-space: nowrap; box-shadow: 0 1px 3px rgba(0,0,0,.3); }' +
     '</style>' +
     '<div class="palette" part="palette">' +
-    '  <div class="head"><strong>Przybornik</strong><input type="search" placeholder="Szukaj…" /></div>' +
+    '  <div class="head">' +
+    '    <div class="title"><strong>Przybornik</strong><button type="button" class="toggle" title="Zwiń / rozwiń przybornik"></button></div>' +
+    '    <input type="search" placeholder="Szukaj elementu…" aria-label="Szukaj elementu" />' +
+    '  </div>' +
     '  <div class="list"></div>' +
     '  <div class="status">Przeciągnij element na podgląd. Kliknij element podglądu, aby przejść do jego kodu.</div>' +
     '</div>' +
@@ -62,6 +92,7 @@
   var box = root.querySelector('.box');
   var line = root.querySelector('.line');
   var tag = root.querySelector('.tag');
+  var toggle = root.querySelector('.toggle');
 
   function render(filter) {
     var f = (filter || '').toLowerCase();
@@ -83,7 +114,10 @@
         el.draggable = true;
         el.dataset.item = i.id;
         el.title = i.js ? 'Wymaga JavaScriptu Bootstrapa (bootstrap.bundle.js)' : i.label;
-        el.textContent = i.label;
+        var l = document.createElement('span');
+        l.className = 'label';
+        l.textContent = i.label;
+        el.appendChild(l);
         if (i.js) {
           var s = document.createElement('span');
           s.className = 'js';
@@ -94,23 +128,41 @@
       });
       list.appendChild(wrap);
     });
+    if (!list.children.length) {
+      var none = document.createElement('div');
+      none.className = 'empty';
+      none.textContent = 'Brak elementów pasujących do „' + filter + '”.';
+      list.appendChild(none);
+    }
   }
   render('');
   search.addEventListener('input', function () { render(search.value); });
 
   // ---- layout: side column when wide, top strip when narrow (sidebar) -------------------------------
+  // in the narrow (top) layout the toolbox can be collapsed to one line; the choice survives re-renders
+  var saved = (vscode.getState && vscode.getState()) || {};
+  var collapsed = !!saved.paletteCollapsed;
+  toggle.addEventListener('click', function () {
+    collapsed = !collapsed;
+    if (vscode.setState) vscode.setState(Object.assign({}, (vscode.getState && vscode.getState()) || {}, { paletteCollapsed: collapsed }));
+    layout();
+  });
+
   function layout() {
     if (typeof hideIndicators === 'function') hideIndicators();
     var side = window.innerWidth >= 520;
-    palette.className = 'palette ' + (side ? 'side' : 'top');
+    palette.className = 'palette ' + (side ? 'side' : 'top') + (!side && collapsed ? ' collapsed' : '');
+    toggle.textContent = collapsed ? 'Rozwiń ▾' : 'Zwiń ▴';
     var html = document.documentElement.style;
     if (side) {
-      html.setProperty('padding-left', '180px', 'important');
+      html.setProperty('padding-left', '210px', 'important');
       html.setProperty('padding-top', '0px', 'important');
     } else {
       html.setProperty('padding-left', '0px', 'important');
       html.setProperty('padding-top', palette.offsetHeight + 'px', 'important');
     }
+    // the page background must reach the bottom of the view, without a scrollbar caused by the padding above
+    document.body.style.minHeight = side ? '100vh' : 'calc(100vh - ' + palette.offsetHeight + 'px)';
   }
   window.addEventListener('resize', layout);
   layout();
