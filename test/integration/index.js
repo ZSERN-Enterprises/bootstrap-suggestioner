@@ -126,6 +126,37 @@ exports.run = async function () {
     check('design mode off removes toolbox', !controller.designMode && !controller.view.webview.html.includes('__RP_DESIGNER__'));
     fs.writeFileSync(appPath, appOriginal);
 
+    // ---- bundled Bootstrap: project without Bootstrap is still styled; "add Bootstrap to project" ----
+    const os = require('os');
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rp-it-'));
+    fs.mkdirSync(path.join(tmp, 'src'));
+    fs.writeFileSync(path.join(tmp, 'package.json'), '{ "name": "tmp", "dependencies": { "react": "^19.0.0", "react-dom": "^19.0.0" } }');
+    fs.writeFileSync(path.join(tmp, 'src', 'main.jsx'), "import { createRoot } from 'react-dom/client';\nimport App from './App.jsx';\n\ncreateRoot(document.getElementById('root')).render(<App />);\n");
+    fs.writeFileSync(path.join(tmp, 'src', 'App.jsx'), 'export default function App() {\n  return (\n    <div className="container">\n      <button className="btn btn-primary">OK</button>\n    </div>\n  );\n}\n');
+    fs.symlinkSync(path.join(root, '..', 'test', 'fixtures', 'local-bootstrap-app', 'node_modules'), path.join(tmp, 'node_modules'), 'junction');
+    const cfgRp = () => vscode.workspace.getConfiguration('reactPreview');
+    const extraSaved = cfgRp().get('extraImports');
+    await cfgRp().update('extraImports', [], vscode.ConfigurationTarget.Workspace);
+    await cfgRp().update('file', path.join(tmp, 'src', 'App.jsx'), vscode.ConfigurationTarget.Workspace);
+    await sleep(300);
+    await waitFor(() => controller.state.kind !== 'loading' && controller.state.root === tmp);
+    check('project without Bootstrap -> preview uses bundled Bootstrap',
+      controller.state.kind === 'ok' && controller.state.bundledBootstrap === '5.3.9' && controller.view.webview.html.includes('--bs-body-font-family') && controller.view.webview.html.includes('bs.dropdown'),
+      `${controller.state.kind} ${controller.state.bundledBootstrap} ${controller.state.details || ''}`);
+    check('view description says Bootstrap comes from the extension', /Bootstrap z wtyczki/.test(controller.view.description || ''), controller.view.description);
+
+    const plan = await vscode.commands.executeCommand('reactPreview.addBootstrap');
+    const mainText = fs.readFileSync(path.join(tmp, 'src', 'main.jsx'), 'utf8');
+    check('add Bootstrap: files copied + imports in src/main.jsx',
+      plan && plan.source === 'bundled' && fs.existsSync(path.join(tmp, 'src', 'assets', 'bootstrap', 'css', 'bootstrap.min.css')) && fs.existsSync(path.join(tmp, 'src', 'assets', 'bootstrap', 'js', 'bootstrap.bundle.min.js')) &&
+        mainText.startsWith("import './assets/bootstrap/css/bootstrap.min.css';\nimport './assets/bootstrap/js/bootstrap.bundle.min.js';\n"),
+      mainText.slice(0, 160));
+    await waitFor(() => controller.state.kind === 'ok' && !controller.state.bundledBootstrap);
+    check('after adding: preview uses the project copy, not the bundled one',
+      controller.state.kind === 'ok' && !controller.state.bundledBootstrap && controller.view.webview.html.includes('--bs-body-font-family') && !/Bootstrap z wtyczki/.test(controller.view.description || ''),
+      `${controller.state.bundledBootstrap} ${JSON.stringify(cfgRp().get('extraImports'))}`);
+    await cfgRp().update('extraImports', extraSaved, vscode.ConfigurationTarget.Workspace);
+
     // restore settings
     await vscode.workspace.getConfiguration('reactPreview').update('file', 'src/App.jsx', vscode.ConfigurationTarget.Workspace);
     await waitFor(() => controller.state.kind === 'ok' && controller.state.file.endsWith('App.jsx'));

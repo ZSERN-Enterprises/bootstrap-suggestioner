@@ -7,6 +7,7 @@ const { bundleComponent, describeError, parseSourceTag } = require('./bundler');
 const { previewHtml, messageHtml, escapeHtml } = require('./html');
 const toolbox = require('./toolbox');
 const { computeInsertion } = require('./inserter');
+const bootstrap = require('./bootstrap');
 
 const CONFIG = 'reactPreview';
 const SOURCE_GLOB = '**/*.{jsx,tsx,js,ts}';
@@ -120,6 +121,76 @@ class PreviewController {
       preserveFocus: false,
       preview: false,
     });
+  }
+
+  // ---- bundled Bootstrap -------------------------------------------------
+
+  /** Once per project and session: offer to add Bootstrap so the real app is styled like the preview. */
+  async suggestAddingBootstrap(root) {
+    this.suggested = this.suggested || new Set();
+    if (this.suggested.has(root)) return;
+    this.suggested.add(root);
+    const add = 'Dodaj Bootstrap do projektu';
+    const pick = await vscode.window.showInformationMessage(
+      `Projekt ${path.basename(root)} nie ładuje Bootstrapa. Podgląd używa Bootstrapa wbudowanego we wtyczkę, ale Twoja aplikacja nie będzie ostylowana, dopóki go nie dodasz.`,
+      add,
+    );
+    if (pick === add) await this.addBootstrapToProject();
+  }
+
+  projectRoot() {
+    const folder = this.workspaceFolder();
+    const file = this.targetFile();
+    if (this.state.root) return this.state.root;
+    if (folder && file) return findProjectRoot(file, folder.uri.fsPath);
+    return folder && folder.uri.fsPath;
+  }
+
+  /** Adds Bootstrap to the project: npm package if installed, else copies the bundled files (offline). */
+  async addBootstrapToProject() {
+    const root = this.projectRoot();
+    if (!root) {
+      vscode.window.showWarningMessage('Otwórz folder projektu React.');
+      return undefined;
+    }
+    let plan;
+    try {
+      plan = bootstrap.planAddBootstrap(root, this.targetFile());
+    } catch (err) {
+      vscode.window.showWarningMessage(`React Preview: ${err.message}`);
+      return undefined;
+    }
+    const entryRel = path.relative(root, plan.entryFile).replace(/\\/g, '/');
+    if (plan.alreadyThere) {
+      vscode.window.showInformationMessage(`Bootstrap jest już importowany w ${entryRel}.`);
+      return plan;
+    }
+    for (const c of plan.copies) {
+      fs.mkdirSync(path.dirname(c.to), { recursive: true });
+      if (!fs.existsSync(c.to)) fs.copyFileSync(c.from, c.to);
+    }
+    const uri = vscode.Uri.file(plan.entryFile);
+    const doc = await vscode.workspace.openTextDocument(uri);
+    const we = new vscode.WorkspaceEdit();
+    we.insert(uri, doc.positionAt(plan.insert.offset), plan.insert.text);
+    await vscode.workspace.applyEdit(we);
+    await doc.save();
+    const where = plan.source === 'npm' ? 'z pakietu npm „bootstrap”' : `skopiowany do ${path.relative(root, path.dirname(path.dirname(plan.copies[0].to))).replace(/\\/g, '/')}/bootstrap`;
+    const msg = `Dodano Bootstrap (${where}) i importy w ${entryRel}.`;
+    this.output.appendLine(msg);
+    vscode.window.showInformationMessage(msg);
+    // the previewed component may not import the entry file: make sure its preview uses the same CSS
+    const cfg = vscode.workspace.getConfiguration(CONFIG);
+    const target = this.targetFile();
+    if (target && path.resolve(target) !== path.resolve(plan.entryFile)) {
+      const extra = cfg.get('extraImports') || [];
+      const spec = plan.source === 'npm' ? plan.imports[0] : path.relative(root, plan.copies[0].to).replace(/\\/g, '/');
+      if (!extra.includes(spec)) {
+        await cfg.update('extraImports', [...extra, spec], vscode.ConfigurationTarget.Workspace);
+      }
+    }
+    await this.render();
+    return plan;
   }
 
   /** Inserts a toolbox item at the cursor of the active editor (toolbox context menu / inline button). */
@@ -304,7 +375,8 @@ class PreviewController {
   paintAll() {
     for (const w of this.webviews()) this.paint(w);
     const file = this.targetFile();
-    if (this.view) this.view.description = file ? path.basename(file) : undefined;
+    const note = this.state.kind === 'ok' && this.state.bundledBootstrap ? ' · Bootstrap z wtyczki' : '';
+    if (this.view) this.view.description = file ? path.basename(file) + note : undefined;
     for (const p of this.panels) p.title = file ? `Podgląd: ${path.basename(file)}` : 'React Preview';
   }
 
@@ -348,7 +420,20 @@ class PreviewController {
       });
       if (seq !== this.renderSeq) return; // a newer render started meanwhile
       this.inputs = new Set(result.inputs.map((p) => path.normalize(p).toLowerCase()));
-      this.state = { kind: 'ok', js: result.js, css: result.css, scripts: result.scripts, file: rel, root };
+      const styled = bootstrap.withBundledBootstrap(result, cfg.get('bundledBootstrap') !== false);
+      this.state = {
+        kind: 'ok',
+        js: result.js,
+        css: styled.css,
+        scripts: styled.scripts,
+        file: rel,
+        root,
+        bundledBootstrap: styled.injected ? styled.version : undefined,
+      };
+      if (styled.injected) {
+        this.output.appendLine(`  projekt nie ładuje Bootstrapa: podgląd używa Bootstrapa ${styled.version} wbudowanego we wtyczkę`);
+        this.suggestAddingBootstrap(root);
+      }
       this.output.appendLine(`[${new Date().toLocaleTimeString()}] ${rel}: zbudowano w ${Date.now() - started} ms`);
       result.warnings.forEach((w) => this.output.appendLine(`  ostrzeżenie: ${w}`));
     } catch (err) {
@@ -458,6 +543,7 @@ function activate(context) {
     vscode.commands.registerCommand('reactPreview.designOn', () => controller.setDesignMode(true)),
     vscode.commands.registerCommand('reactPreview.designOff', () => controller.setDesignMode(false)),
     vscode.commands.registerCommand('reactPreview.insertItem', (node) => controller.insertAtCursor(node)),
+    vscode.commands.registerCommand('reactPreview.addBootstrap', () => controller.addBootstrapToProject()),
     vscode.window.registerWebviewViewProvider('reactPreview.view', controller, {
       webviewOptions: { retainContextWhenHidden: true },
     }),

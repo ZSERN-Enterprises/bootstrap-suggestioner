@@ -28,6 +28,18 @@ Elementy można wstawiać na trzy sposoby:
 
 Jeśli plik ma niezapisane zmiany, projektant poprosi o zapisanie go, bo pozycje elementów pochodzą z ostatniej zbudowanej wersji.
 
+## Wbudowany Bootstrap: wszystko ostylowane
+
+Wtyczka ma w sobie **Bootstrap 5.3.9** (CSS i JS, licencja MIT, działa offline).
+
+- **Gdy projekt nie ładuje Bootstrapa**, podgląd dołącza wbudowany, więc elementy z przybornika od razu wyglądają jak trzeba. Opis widoku pokazuje wtedy **„· Bootstrap z wtyczki”**, a wtyczka proponuje dodanie Bootstrapa do projektu. Możesz to wyłączyć ustawieniem `reactPreview.bundledBootstrap`.
+- **Dodaj Bootstrap do projektu** (przycisk ➕ na pasku przybornika lub paleta komend) sprawia, że ostylowana jest też prawdziwa aplikacja:
+  - jeśli w projekcie jest pakiet npm `bootstrap`, wtyczka dodaje importy z niego;
+  - jeśli go nie ma, kopiuje pliki do `src/assets/bootstrap/` (bez internetu).
+
+  Importy CSS i JS trafiają na górę `src/main.jsx` / `src/index.js`, więc Twój własny CSS nadal nadpisuje Bootstrapa.
+- Gdy projekt ma własnego Bootstrapa, wtyczka niczego nie dokłada i podgląd używa wersji z projektu.
+
 ## Działa offline
 
 Wtyczka nie potrzebuje internetu. esbuild jest zapakowany w `.vsix`, React pochodzi z `node_modules` Twojego projektu, a obrazy i fonty są wstawiane do podglądu jako `data:` URL.
@@ -57,6 +69,7 @@ Przyciski na pasku widoku: wybór pliku, odświeżenie, otwarcie podglądu w du�
 | `reactPreview.file` | `src/App.jsx` | Plik do podglądu, ścieżka względem folderu projektu |
 | `reactPreview.extraImports` | `[]` | Style i moduły globalne ładowane przed komponentem, np. `["bootstrap/dist/css/bootstrap.min.css", "src/index.css"]` |
 | `reactPreview.indexHtmlAssets` | `true` | Wczytuj lokalne `<link rel="stylesheet">` i `<script src>` z `index.html` / `public/index.html` |
+| `reactPreview.bundledBootstrap` | `true` | Dołączaj wbudowany Bootstrap do podglądu, gdy projekt go nie ładuje |
 | `reactPreview.autoRefresh` | `true` | Odświeżanie po zapisie |
 | `reactPreview.background` | `#ffffff` | Tło podglądu |
 
@@ -71,7 +84,7 @@ Przyciski na pasku widoku: wybór pliku, odświeżenie, otwarcie podglądu w du�
 
 ```powershell
 npm install
-npm test                      # bundler + wstawianie JSX + lokalny Bootstrap
+npm test                      # bundler + wstawianie JSX + lokalny i wbudowany Bootstrap
 npm run test:inserter         # tylko wstawianie JSX z przybornika
 npm run test:local-bootstrap  # lokalnie pobrany Bootstrap (bez npm, bez sieci)
 npm run test:integration      # test w prawdziwym VS Code
