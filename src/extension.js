@@ -42,7 +42,7 @@ class PreviewController {
     this.state = { kind: 'idle' };
     this.inputs = new Set();
     this.renderSeq = 0;
-    this.output = vscode.window.createOutputChannel('React Preview');
+    this.output = vscode.window.createOutputChannel('React Preview-code');
     this.designMode = context.workspaceState.get('reactPreview.designMode', false);
     vscode.commands.executeCommand('setContext', 'reactPreview.designMode', this.designMode);
   }
@@ -63,7 +63,7 @@ class PreviewController {
       if (this.designMode) await this.setDesignMode(false);
       this.hidden = true;
       await vscode.commands.executeCommand('setContext', 'reactPreview.hidden', true);
-      vscode.window.setStatusBarMessage('React Preview ukryty: Ctrl+Alt+H, aby przywrócić', 4000);
+      vscode.window.setStatusBarMessage('React Preview-code ukryty: Ctrl+Alt+H, aby przywrócić', 4000);
     } else {
       this.hidden = false;
       await vscode.commands.executeCommand('setContext', 'reactPreview.hidden', false);
@@ -95,7 +95,7 @@ class PreviewController {
       } catch (err) {
         const message = (err && err.message) || String(err);
         webview.postMessage({ type: 'insert-result', ok: false, message });
-        vscode.window.showWarningMessage(`React Preview: ${message}`);
+        vscode.window.showWarningMessage(`React Preview-code: ${message}`);
       }
     } else if (msg.type === 'reveal') {
       await this.revealSource(msg.src);
@@ -187,7 +187,7 @@ class PreviewController {
     try {
       plan = bootstrap.planAddBootstrap(root, this.targetFile());
     } catch (err) {
-      vscode.window.showWarningMessage(`React Preview: ${err.message}`);
+      vscode.window.showWarningMessage(`React Preview-code: ${err.message}`);
       return undefined;
     }
     const entryRel = path.relative(root, plan.entryFile).replace(/\\/g, '/');
@@ -299,7 +299,7 @@ class PreviewController {
       .sort((a, b) => a.rank - b.rank || (a.description + a.label).localeCompare(b.description + b.label));
 
     const picked = await vscode.window.showQuickPick(items, {
-      title: 'React Preview: wybierz plik z komponentem',
+      title: 'React Preview-code: wybierz plik z komponentem',
       placeHolder: 'Zacznij pisać nazwę pliku…',
       matchOnDescription: true,
     });
@@ -346,7 +346,7 @@ class PreviewController {
     const file = this.targetFile();
     const panel = vscode.window.createWebviewPanel(
       'reactPreview.panel',
-      file ? `Podgląd: ${path.basename(file)}` : 'React Preview',
+      file ? `Podgląd: ${path.basename(file)}` : 'React Preview-code',
       vscode.ViewColumn.Beside,
       { ...this.webviewOptions(), retainContextWhenHidden: true },
     );
@@ -420,7 +420,7 @@ class PreviewController {
     const file = this.targetFile();
     const note = this.state.kind === 'ok' && this.state.bundledBootstrap ? ' · Bootstrap z wtyczki' : '';
     if (this.view) this.view.description = file ? path.basename(file) + note : undefined;
-    for (const p of this.panels) p.title = file ? `Podgląd: ${path.basename(file)}` : 'React Preview';
+    for (const p of this.panels) p.title = file ? `Podgląd: ${path.basename(file)}` : 'React Preview-code';
   }
 
   // ---- rendering ---------------------------------------------------------

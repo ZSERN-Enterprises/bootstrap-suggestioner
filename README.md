@@ -1,4 +1,6 @@
-# React File Preview
+# React File Preview-code
+
+Na liście rozszerzeń: **React File Preview-code** (`zsern-enterprises.react-file-preview-code`), na pasku aktywności: **React Preview-code**.
 
 Wtyczka VS Code, która dodaje ikonę **React Preview** do paska bocznego (Activity Bar). Po kliknięciu ikony w panelu bocznym pojawia się **wyrenderowany podgląd** wybranego komponentu React z otwartego projektu.
 
@@ -113,8 +115,8 @@ npm run test:inserter         # tylko wstawianie JSX z przybornika
 npm run test:imports          # importy Bootstrapa (npm / lokalna kopia)
 npm run test:local-bootstrap  # lokalnie pobrany Bootstrap (bez npm, bez sieci)
 npm run test:integration      # test w prawdziwym VS Code
-npm run package    # tworzy react-file-preview-<wersja>.vsix
-code --install-extension react-file-preview-0.1.0.vsix
+npm run package    # tworzy react-file-preview-code-<wersja>.vsix
+code --install-extension react-file-preview-code-0.1.0.vsix
 ```
 
 W folderze `example-react-app` jest przykładowy projekt do testów. Uruchom w nim `npm install` i otwórz go w VS Code.

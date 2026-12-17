@@ -1,6 +1,6 @@
 {
-  "name": "react-file-preview",
-  "displayName": "React File Preview",
+  "name": "react-file-preview-code",
+  "displayName": "React File Preview-code",
   "description": "Ikona w pasku bocznym z podglądem komponentu React i przybornikiem Bootstrapa: przeciągaj gotowe elementy do kodu lub na podgląd, jak w projektancie WPF.",
   "version": "0.1.0",
   "publisher": "zsern-enterprises",
@@ -19,7 +19,7 @@
       "activitybar": [
         {
           "id": "reactPreview",
-          "title": "React Preview",
+          "title": "React Preview-code",
           "icon": "media/icon.svg"
         }
       ]
@@ -44,60 +44,60 @@
       {
         "command": "reactPreview.pickFile",
         "title": "Wybierz plik do podglądu",
-        "category": "React Preview",
+        "category": "React Preview-code",
         "icon": "$(file-code)"
       },
       {
         "command": "reactPreview.refresh",
         "title": "Odśwież podgląd",
-        "category": "React Preview",
+        "category": "React Preview-code",
         "icon": "$(refresh)"
       },
       {
         "command": "reactPreview.openInPanel",
         "title": "Otwórz podgląd w edytorze",
-        "category": "React Preview",
+        "category": "React Preview-code",
         "icon": "$(open-preview)"
       },
       {
         "command": "reactPreview.openSource",
         "title": "Otwórz plik źródłowy",
-        "category": "React Preview",
+        "category": "React Preview-code",
         "icon": "$(go-to-file)"
       },
       {
         "command": "reactPreview.previewThisFile",
         "title": "Pokaż w React Preview",
-        "category": "React Preview"
+        "category": "React Preview-code"
       },
       {
         "command": "reactPreview.designOn",
         "title": "Tryb projektowania (przeciągaj elementy Bootstrapa)",
-        "category": "React Preview",
+        "category": "React Preview-code",
         "icon": "$(tools)"
       },
       {
         "command": "reactPreview.designOff",
         "title": "Wyłącz tryb projektowania (interakcja z podglądem)",
-        "category": "React Preview",
+        "category": "React Preview-code",
         "icon": "$(play)"
       },
       {
         "command": "reactPreview.insertItem",
         "title": "Wstaw w miejscu kursora",
-        "category": "React Preview",
+        "category": "React Preview-code",
         "icon": "$(insert)"
       },
       {
         "command": "reactPreview.addBootstrap",
         "title": "Dodaj Bootstrap do projektu",
-        "category": "React Preview",
+        "category": "React Preview-code",
         "icon": "$(add)"
       },
       {
         "command": "reactPreview.toggleHidden",
         "title": "Ukryj/pokaż React Preview (np. do zrzutów ekranu)",
-        "category": "React Preview",
+        "category": "React Preview-code",
         "icon": "$(eye-closed)"
       }
     ],
@@ -181,7 +181,7 @@
       ]
     },
     "configuration": {
-      "title": "React Preview",
+      "title": "React Preview-code",
       "properties": {
         "reactPreview.file": {
           "type": "string",

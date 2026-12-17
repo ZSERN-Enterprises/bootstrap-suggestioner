@@ -1,4 +1,6 @@
-# React File Preview: zasady projektu
+# React File Preview-code: zasady projektu
+
+Identyfikator wtyczki: `zsern-enterprises.react-file-preview-code` (dopisek „-code” odróżnia ją od innych wersji wtyczki u użytkownika). Ustawienia i komendy nadal mają prefiks `reactPreview.`.
 
 ## NAJWAŻNIEJSZE: wtyczka musi działać w 100% offline
 
