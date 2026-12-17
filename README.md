@@ -4,7 +4,7 @@
 
 # React File Preview-code
 
-Na liście rozszerzeń: **React File Preview-code** (`zsern-enterprises.react-file-preview-code`), na pasku aktywności: **React Preview-code**.
+Na liście rozszerzeń: **React File Preview-code** (`ZSERN-Enterprises.react-file-preview-code`), na pasku aktywności: **React Preview-code**.
 
 Wtyczka VS Code, która dodaje ikonę **React Preview** do paska bocznego (Activity Bar). Po kliknięciu ikony w panelu bocznym pojawia się **wyrenderowany podgląd** wybranego komponentu React z otwartego projektu.
 
