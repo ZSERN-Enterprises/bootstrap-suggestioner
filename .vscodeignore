@@ -6,4 +6,6 @@ test/**
 **/*.vsix
 .claude/**
 .github/**
+.agents/**
+brag-output/**
 CLAUDE.md
