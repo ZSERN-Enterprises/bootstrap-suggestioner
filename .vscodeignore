@@ -5,4 +5,5 @@ test/**
 .gitignore
 **/*.vsix
 .claude/**
+.github/**
 CLAUDE.md
