@@ -5,5 +5,4 @@ test/**
 .gitignore
 **/*.vsix
 .claude/**
-.vscode-test/
 CLAUDE.md

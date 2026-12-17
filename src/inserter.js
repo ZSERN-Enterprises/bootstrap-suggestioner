@@ -18,28 +18,32 @@ function parseSource(text, fileName) {
   });
 }
 
-/** JSXElement whose opening `<` is at 1-based line / column. */
-function findElementAt(ast, line, column) {
-  let found;
-  const stack = [ast];
-  while (stack.length && !found) {
-    const node = stack.pop();
+/** { node, parent } for the JSXElement whose opening `<` is at 1-based line / column. */
+function findElementWithParent(ast, line, column) {
+  const stack = [[ast, null]];
+  while (stack.length) {
+    const [node, parent] = stack.pop();
     if (!node || typeof node !== 'object') continue;
     if (Array.isArray(node)) {
-      for (const n of node) stack.push(n);
+      for (const n of node) stack.push([n, parent]);
       continue;
     }
     if (node.type === 'JSXElement' && node.loc.start.line === line && node.loc.start.column === column - 1) {
-      found = node;
-      break;
+      return { node, parent };
     }
     for (const key in node) {
       if (key === 'loc' || key === 'start' || key === 'end' || key === 'extra' || key === 'comments') continue;
       const v = node[key];
-      if (v && typeof v === 'object') stack.push(v);
+      if (v && typeof v === 'object') stack.push([v, node]);
     }
   }
-  return found;
+  return undefined;
+}
+
+/** JSXElement whose opening `<` is at 1-based line / column. */
+function findElementAt(ast, line, column) {
+  const hit = findElementWithParent(ast, line, column);
+  return hit ? hit.node : undefined;
 }
 
 function lineStartOf(text, offset) {
@@ -73,12 +77,13 @@ function detectIndentUnit(text) {
  */
 function computeInsertion(text, at, position, snippet, opts = {}) {
   const ast = parseSource(text, opts.fileName);
-  const el = findElementAt(ast, at.line, at.column);
-  if (!el) {
+  const hit = findElementWithParent(ast, at.line, at.column);
+  if (!hit) {
     const err = new Error(`Nie znaleziono elementu JSX w ${opts.fileName || 'pliku'}:${at.line}:${at.column}. Zapisz plik i odśwież podgląd.`);
     err.kind = 'not-found';
     throw err;
   }
+  const { node: el, parent } = hit;
   const eol = text.includes('\r\n') ? '\r\n' : '\n';
   const unit = opts.indentUnit || detectIndentUnit(text);
   const indent = leadingWhitespace(text, el.start);
@@ -88,15 +93,27 @@ function computeInsertion(text, at, position, snippet, opts = {}) {
 
   if (position === 'inside' && isVoid) position = 'after';
 
-  if (position === 'before') {
+  if (position === 'before' || position === 'after') {
+    const inJsxContainer = parent && (parent.type === 'JSXElement' || parent.type === 'JSXFragment');
+    if (!inJsxContainer) {
+      const childIndent = indent + unit;
+      const body = indentSnippet(snippet, childIndent).replace(/\n/g, eol);
+      const indentedEl = text
+        .slice(el.start, el.end)
+        .split(/\r?\n/)
+        .map((l, i) => (i === 0 ? childIndent + l : l === '' ? '' : unit + l))
+        .join(eol);
+      const wrapped =
+        position === 'before'
+          ? `<>${eol}${childIndent}${body}${eol}${indentedEl}${eol}${indent}</>`
+          : `<>${eol}${indentedEl}${eol}${childIndent}${body}${eol}${indent}</>`;
+      return { start: el.start, end: el.end, text: wrapped, position };
+    }
     const own = startsLine(text, el.start);
     const body = indentSnippet(snippet, indent).replace(/\n/g, eol);
-    return { start: el.start, end: el.start, text: own ? body + eol + indent : body, position };
-  }
-
-  if (position === 'after') {
-    const own = startsLine(text, el.start);
-    const body = indentSnippet(snippet, indent).replace(/\n/g, eol);
+    if (position === 'before') {
+      return { start: el.start, end: el.start, text: own ? body + eol + indent : body, position };
+    }
     return { start: el.end, end: el.end, text: own ? eol + indent + body : body, position };
   }
 
@@ -204,20 +221,34 @@ function computeClassEdit(text, at, change, opts = {}) {
     return { start: v.start + 1, end: v.end - 1, text: escaped };
   }
   if (v.type === 'TemplateLiteral') {
-    // edit the static parts; new classes go to the end of the last part (or the start of the first one)
+    // edit the static parts; new classes go to the end of the last part (avoiding duplicates in earlier parts)
     const quasis = v.quasis;
-    const edits = quasis.map((q, i) => {
-      const raw = text.slice(q.start, q.end);
-      const last = i === quasis.length - 1;
-      const value = editClassText(raw, remove, last ? add : [], i === 0, last);
-      return { start: q.start, end: q.end, text: value };
+    const lastIdx = quasis.length - 1;
+    const cleaned = quasis.map((q, i) =>
+      editClassText(text.slice(q.start, q.end), remove, [], i === 0, i === lastIdx)
+    );
+    const present = new Set();
+    cleaned.forEach((val, i) => {
+      const atStart = i === 0;
+      const atEnd = i === lastIdx;
+      const tokens = val.split(/\s+/);
+      if (!atStart && !/^\s/.test(val)) tokens.shift();
+      if (!atEnd && !/\s$/.test(val)) tokens.pop();
+      for (const tok of tokens) {
+        if (tok) present.add(tok);
+      }
     });
+    const missingAdd = add.filter((c) => !present.has(c));
+    if (missingAdd.length) {
+      cleaned[lastIdx] = editClassText(cleaned[lastIdx], [], missingAdd, lastIdx === 0, true);
+    }
     // one replacement covering the whole template, so the result is a single edit
     let out = '';
     let pos = quasis[0].start;
-    for (const e of edits) {
-      out += text.slice(pos, e.start) + e.text;
-      pos = e.end;
+    for (let i = 0; i < quasis.length; i++) {
+      const q = quasis[i];
+      out += text.slice(pos, q.start) + cleaned[i];
+      pos = q.end;
     }
     return { start: quasis[0].start, end: pos, text: out };
   }

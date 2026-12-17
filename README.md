@@ -25,7 +25,7 @@ Elementy można wstawiać na trzy sposoby:
    - środek kontenera (`div`, `form`, `ul`, `li`, `nav`…): **wewnątrz**, jako ostatnie dziecko.
 
    Wtyczka dopisuje JSX do właściwego pliku źródłowego, także do komponentu potomnego (np. `Card.jsx`), zapisuje go i odświeża podgląd. Zmianę cofa się zwykłym Ctrl+Z w tym pliku.
-   **Kliknięcie** elementu w trybie projektowania otwiera jego kod. Aby znowu klikać przyciski w podglądzie, wyłącz tryb projektowania (▶).
+   **Kliknięcie** elementu w trybie projektowania otwiera jego kod i przełącza przybornik na zakładkę **Klasy**, gdzie można na żywo podejrzeć (po najechaniu) i dodawać lub usuwać klasy Bootstrapa w `className` (konfliktujące klasy z tej samej rodziny, np. `btn-primary` i `btn-danger`, podmieniają się automatycznie). Aby znowu klikać przyciski w podglądzie, wyłącz tryb projektowania (▶).
 3. **Wstaw w miejscu kursora.** Użyj przycisku przy elemencie przybornika albo menu kontekstowego.
 
 ### Importy (ścieżki do Bootstrapa)
@@ -110,8 +110,9 @@ VS Code nie dostaje informacji o tym, że robisz zrzut ekranu, więc ukrywanie t
 
 ```powershell
 npm install
-npm test                      # bundler + wstawianie JSX + lokalny i wbudowany Bootstrap
+npm test                      # bundler + wstawianie JSX + panel klas + lokalny i wbudowany Bootstrap
 npm run test:inserter         # tylko wstawianie JSX z przybornika
+npm run test:classes          # katalog i edycja klas Bootstrapa
 npm run test:imports          # importy Bootstrapa (npm / lokalna kopia)
 npm run test:local-bootstrap  # lokalnie pobrany Bootstrap (bez npm, bez sieci)
 npm run test:integration      # test w prawdziwym VS Code
@@ -119,4 +120,4 @@ npm run package    # tworzy react-file-preview-code-<wersja>.vsix
 code --install-extension react-file-preview-code-0.1.0.vsix
 ```
 
-W folderze `example-react-app` jest przykładowy projekt do testów. Uruchom w nim `npm install` i otwórz go w VS Code.
+W folderze `example-react-app` jest przykładowy projekt do testów. Uruchom w nim `npm install` i otwórz go w VS Code — albo otwórz katalog główny wtyczki i naciśnij **F5**, aby uruchomić ją bezpośrednio na `example-react-app`.

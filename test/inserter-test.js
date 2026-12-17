@@ -59,6 +59,47 @@ check('inside: input (void) -> za elementem', SRC, { line: 6, column: 7 }, 'insi
 check('inside: samozamykający <div />', SRC, { line: 7, column: 7 }, 'inside', BTN,
   [...lines.slice(0, 6), '      <div className="box">', '        ' + BTN, '      </div>', ...lines.slice(7)].join('\n'));
 
+// before / after root element -> wraps in React fragment so result stays valid JSX
+check('before: przed elementem głównym (fragment)', SRC, { line: 3, column: 5 }, 'before', BTN,
+  [
+    'export default function App() {',
+    '  return (',
+    '    <>',
+    '      ' + BTN,
+    '      <div className="container">',
+    '        <h1>Tytuł</h1>',
+    '        <p>Tekst</p>',
+    '        <input className="form-control" />',
+    '        <div className="box" />',
+    '      </div>',
+    '    </>',
+    '  );',
+    '}',
+    '',
+  ].join('\n'));
+
+check('after: za elementem głównym (fragment)', SRC, { line: 3, column: 5 }, 'after', BTN,
+  [
+    'export default function App() {',
+    '  return (',
+    '    <>',
+    '      <div className="container">',
+    '        <h1>Tytuł</h1>',
+    '        <p>Tekst</p>',
+    '        <input className="form-control" />',
+    '        <div className="box" />',
+    '      </div>',
+    '      ' + BTN,
+    '    </>',
+    '  );',
+    '}',
+    '',
+  ].join('\n'));
+
+// inside standalone void element -> falls back to after and wraps in fragment
+check('inside: samodzielny <input /> (void) -> fragment', 'const Solo = () => <input />;\n', { line: 1, column: 20 }, 'inside', BTN,
+  'const Solo = () => <>\n  <input />\n  ' + BTN + '\n</>;\n');
+
 // CRLF files keep CRLF
 const crlf = SRC.replace(/\n/g, '\r\n');
 {
