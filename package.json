@@ -5,6 +5,30 @@
   "version": "0.1.0",
   "publisher": "zsern-enterprises",
   "license": "MIT",
+  "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#1e222a",
+    "theme": "dark"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ZSERN-Enterprises/bootstrap-suggestioner.git"
+  },
+  "homepage": "https://github.com/ZSERN-Enterprises/bootstrap-suggestioner#readme",
+  "bugs": {
+    "url": "https://github.com/ZSERN-Enterprises/bootstrap-suggestioner/issues"
+  },
+  "keywords": [
+    "react",
+    "jsx",
+    "tsx",
+    "preview",
+    "bootstrap",
+    "bootstrap5",
+    "designer",
+    "drag-and-drop",
+    "offline"
+  ],
   "engines": {
     "vscode": "^1.85.0"
   },
