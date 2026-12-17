@@ -20,6 +20,13 @@ function escapeHtml(s) {
     .replace(/"/g, '&quot;');
 }
 
+/** Rejects CSS property values that could break out of a declaration (semicolons, braces, newlines). */
+function safeCssValue(value, fallback) {
+  const s = value == null ? '' : String(value).trim();
+  if (!s || /[;{}<>\r\n]/.test(s)) return fallback;
+  return escapeHtml(s);
+}
+
 /** Keeps bundled code from closing the surrounding <script>/<style> tag early. */
 function escapeTagContent(code, tag) {
   return code.replace(new RegExp(`</(${tag})`, 'gi'), '<\\/$1');
@@ -102,7 +109,7 @@ function previewHtml({ js, css, scripts = [], cspSource, background, designer })
 <meta http-equiv="Content-Security-Policy" content="${csp(cspSource, nonce)}">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <style>${BASE_STYLE}${PREVIEW_RESET}
-  body { background: ${escapeHtml(background || '#ffffff')}; color: #000; min-height: 100vh; }
+  body { background: ${safeCssValue(background, '#ffffff')}; color: #000; min-height: 100vh; }
 </style>
 <style>${escapeTagContent(css || '', 'style')}</style>
 </head>

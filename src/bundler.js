@@ -208,10 +208,12 @@ async function bundleComponent({ root: rootIn, file, extraImports = [], indexHtm
     throw err;
   }
 
+  const reactVersion = packageMajor(root, 'react');
   const reactMajor = packageMajor(root, 'react-dom');
-  if (packageMajor(root, 'react') === null) {
+  if (reactVersion === null || reactMajor === null) {
+    const missingPkg = reactVersion === null ? 'react' : 'react-dom';
     const err = new Error(
-      `W projekcie nie znaleziono pakietu "react" (katalog: ${root}). Uruchom "npm install" w projekcie.`,
+      `W projekcie nie znaleziono pakietu "${missingPkg}" (katalog: ${root}). Uruchom "npm install" w projekcie.`,
     );
     err.kind = 'no-react';
     throw err;

@@ -10,8 +10,8 @@
   var SRC_ATTR = 'data-rp-src';
   var MIME = 'application/x-react-preview-item';
   // elements that accept dropped children; anything else (button, h1, p, input…) only gets before/after
-  var CONTAINERS = { div: 1, section: 1, main: 1, article: 1, aside: 1, header: 1, footer: 1, nav: 1, form: 1, ul: 1, ol: 1, li: 1,
-    td: 1, th: 1, fieldset: 1, figure: 1, dl: 1, dd: 1, details: 1, dialog: 1, body: 1 };
+  var CONTAINERS = Object.assign(Object.create(null), { div: 1, section: 1, main: 1, article: 1, aside: 1, header: 1, footer: 1, nav: 1, form: 1, ul: 1, ol: 1, li: 1,
+    td: 1, th: 1, fieldset: 1, figure: 1, dl: 1, dd: 1, details: 1, dialog: 1, body: 1 });
 
   // ---- shadow DOM host: our UI is isolated from the project's CSS (e.g. Bootstrap) -----------------
   var host = document.createElement('div');
@@ -135,7 +135,7 @@
   // ---- Bootstrap classes of the selected element ---------------------------------------------------
   // config.bootstrapClasses = { groups: [{ label, tags }], classes: [[name, groupIndex, familyIndex]] }, most used first
   var CLS = config.bootstrapClasses || { groups: [], classes: [] };
-  var clsByName = {};
+  var clsByName = Object.create(null);
   CLS.classes.forEach(function (c, i) { clsByName[c[0]] = { name: c[0], group: c[1], fam: c[2], rank: i }; });
   var MAX_ROWS = 200;
   var tab = getState().paletteTab === 'classes' ? 'classes' : 'elements';
@@ -161,7 +161,7 @@
   /** Catalog classes that fit the element: by tag, or because it already uses a class of that group. */
   function applicable(el) {
     var t = tagKey(el);
-    var used = {};
+    var used = Object.create(null);
     classesOf(el).forEach(function (c) { if (clsByName[c]) used[clsByName[c].group] = 1; });
     return CLS.classes.filter(function (c) {
       var g = CLS.groups[c[1]];
@@ -403,11 +403,11 @@
 
   // ---- layout: side column when wide, top strip when narrow (sidebar) -------------------------------
   // in the narrow (top) layout the toolbox can be collapsed to one line; the choice survives re-renders
-  var saved = (vscode.getState && vscode.getState()) || {};
+  var saved = getState();
   var collapsed = !!saved.paletteCollapsed;
   toggle.addEventListener('click', function () {
     collapsed = !collapsed;
-    if (vscode.setState) vscode.setState(Object.assign({}, (vscode.getState && vscode.getState()) || {}, { paletteCollapsed: collapsed }));
+    saveState({ paletteCollapsed: collapsed });
     layout();
   });
 

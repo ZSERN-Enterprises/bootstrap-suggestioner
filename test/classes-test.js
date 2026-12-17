@@ -26,6 +26,7 @@ assert.ok(rank('container') < rank('btn-primary'));
 assert.ok(rank('btn-primary') < rank('btn-info'));
 assert.ok(rank('mt-3') < rank('mt-md-3'), 'wariant responsywny za klasą bazową');
 assert.ok(rank('mt-md-3') < rank('link-offset-3-hover') || rank('link-offset-3-hover') < 0);
+assert.ok(rank('d-none') < rank('btn-lg'), 'd-none nie jest zdegradowane przez duplikat w POPULAR');
 ok('kolejność: od najczęściej używanych, warianty responsywne dalej');
 
 const names = (tag, cur, type) => bs.classesFor(tag, cur, type).map((c) => c.name);
@@ -51,6 +52,15 @@ assert.strictEqual(fam('d-flex'), fam('d-none'));
 assert.notStrictEqual(fam('flex-row'), fam('flex-wrap'));
 assert.strictEqual(fam('col'), fam('col-6'));
 assert.strictEqual(fam('border'), null);
+assert.notStrictEqual(fam('spinner-border'), fam('spinner-border-sm'));
+assert.strictEqual(fam('spinner-border'), fam('spinner-grow'));
+assert.strictEqual(fam('progress-bar-striped'), null);
+assert.strictEqual(fam('progress-bar-animated'), null);
+assert.notStrictEqual(fam('overflow-x-auto'), fam('overflow-y-hidden'));
+assert.strictEqual(fam('pe-auto'), fam('pe-none'));
+assert.notStrictEqual(fam('pe-auto'), fam('pe-3'));
+assert.notStrictEqual(fam('object-fit-cover'), fam('object-fit-md-cover'));
+assert.notStrictEqual(fam('placeholder-glow'), fam('placeholder-sm'));
 ok('rodziny klas: btn-primary zastępuje btn-danger, mt-2 zastępuje mt-5, d-flex zastępuje d-none');
 
 const compact = bs.designerCatalog();
@@ -78,6 +88,7 @@ ok('className="…", {\'…\'}, brak atrybutu, duplikat, usuwanie');
 assert.strictEqual(edit('<p className={`card ${a} mb-2`}>x</p>', { add: ['p-3'], remove: ['card', 'mb-2'] }), '<p className={`${a} p-3`}>x</p>');
 assert.strictEqual(edit('<p className={`btn-${a}`}>x</p>', { remove: ['btn'] }), '<p className={`btn-${a}`}>x</p>');
 assert.strictEqual(edit('<p className={`${a} mb-2 ${b}`}>x</p>', { remove: ['mb-2'] }), '<p className={`${a} ${b}`}>x</p>');
+assert.strictEqual(edit('<p className={`btn ${a}`}>x</p>', { add: ['btn', 'mt-2'] }), '<p className={`btn ${a} mt-2`}>x</p>');
 ok('szablon `…${x}…`: zmienia tylko stałe części');
 
 assert.throws(() => edit('<p className={cx(a)}>x</p>', { add: ['p-3'] }), /wyrażeniem/);

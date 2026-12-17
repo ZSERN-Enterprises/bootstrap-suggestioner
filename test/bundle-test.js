@@ -3,6 +3,7 @@
 // Usage: node test/bundle-test.js
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const assert = require('assert');
 const { bundleComponent, describeError } = require('../src/bundler');
@@ -55,6 +56,27 @@ function write(name, html) {
   // 4. Missing file
   await assert.rejects(bundleComponent({ root, file: 'src/Nope.jsx' }), (e) => e.kind === 'missing-file');
   console.log('OK  brak pliku');
+
+  // 5. Missing react-dom -> clear no-react error
+  const noDomDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rp-nodom-'));
+  try {
+    fs.mkdirSync(path.join(noDomDir, 'node_modules', 'react'), { recursive: true });
+    fs.mkdirSync(path.join(noDomDir, 'src'), { recursive: true });
+    fs.writeFileSync(path.join(noDomDir, 'node_modules', 'react', 'package.json'), '{"name":"react","version":"19.0.0"}');
+    fs.writeFileSync(path.join(noDomDir, 'src', 'A.jsx'), 'export default function A() { return <div />; }\n');
+    await assert.rejects(
+      bundleComponent({ root: noDomDir, file: 'src/A.jsx' }),
+      (e) => e.kind === 'no-react' && e.message.includes('react-dom'),
+    );
+    console.log('OK  brak react-dom -> błąd no-react');
+  } finally {
+    fs.rmSync(noDomDir, { recursive: true, force: true });
+  }
+
+  // 6. Background CSS injection fallback
+  const safeHtml = previewHtml({ js: '', css: '', cspSource: "'self'", background: 'red; } body { display:none' });
+  assert.ok(safeHtml.includes('background: #ffffff;') && !safeHtml.includes('display:none'), 'niebezpieczne tło odrzucone');
+  console.log('OK  sanityzacja CSS background');
 
   console.log('\nWszystkie testy przeszły.');
 })().catch((e) => {

@@ -209,7 +209,10 @@ class PreviewController {
     const folder = this.workspaceFolder();
     const file = this.targetFile();
     if (this.state.root) return this.state.root;
-    if (folder && file) return findProjectRoot(file, folder.uri.fsPath);
+    if (folder && file) {
+      const stopAt = (vscode.workspace.getWorkspaceFolder(vscode.Uri.file(file)) || folder).uri.fsPath;
+      return findProjectRoot(file, stopAt);
+    }
     return folder && folder.uri.fsPath;
   }
 
@@ -246,14 +249,15 @@ class PreviewController {
     const msg = `Dodano Bootstrap (${where}) i importy w ${entryRel}.`;
     this.output.appendLine(msg);
     vscode.window.showInformationMessage(msg);
-    // the previewed component may not import the entry file: make sure its preview uses the same CSS
+    // the previewed component may not import the entry file: make sure its preview uses the same CSS and JS
     const cfg = vscode.workspace.getConfiguration(CONFIG);
     const target = this.targetFile();
     if (target && path.resolve(target) !== path.resolve(plan.entryFile)) {
       const extra = cfg.get('extraImports') || [];
-      const spec = plan.source === 'npm' ? plan.imports[0] : path.relative(root, plan.copies[0].to).replace(/\\/g, '/');
-      if (!extra.includes(spec)) {
-        await cfg.update('extraImports', [...extra, spec], vscode.ConfigurationTarget.Workspace);
+      const specs = plan.source === 'npm' ? plan.imports : plan.copies.slice(0, 2).map((c) => path.relative(root, c.to).replace(/\\/g, '/'));
+      const missing = specs.filter((s) => !extra.includes(s));
+      if (missing.length) {
+        await cfg.update('extraImports', [...extra, ...missing], vscode.ConfigurationTarget.Workspace);
       }
     }
     await this.render();
@@ -301,14 +305,15 @@ class PreviewController {
 
   async setTargetFile(uri) {
     const folder = vscode.workspace.getWorkspaceFolder(uri) || this.workspaceFolder();
-    if (!folder) {
+    const base = this.workspaceFolder() || folder;
+    if (!base) {
       vscode.window.showWarningMessage('Otwórz folder projektu React, aby korzystać z podglądu.');
       return;
     }
-    const rel = path.relative(folder.uri.fsPath, uri.fsPath).replace(/\\/g, '/');
+    const rel = path.relative(base.uri.fsPath, uri.fsPath).replace(/\\/g, '/');
     const value = rel.startsWith('..') ? uri.fsPath : rel;
     await vscode.workspace
-      .getConfiguration(CONFIG, folder.uri)
+      .getConfiguration(CONFIG, base.uri)
       .update('file', value, vscode.ConfigurationTarget.Workspace);
     // onDidChangeConfiguration triggers the render
   }
@@ -355,10 +360,10 @@ class PreviewController {
   // ---- webviews ----------------------------------------------------------
 
   webviewOptions() {
-    const folder = this.workspaceFolder();
+    const folders = vscode.workspace.workspaceFolders || [];
     return {
       enableScripts: true,
-      localResourceRoots: folder ? [folder.uri, this.context.extensionUri] : [this.context.extensionUri],
+      localResourceRoots: [...folders.map((f) => f.uri), this.context.extensionUri],
     };
   }
 
@@ -375,10 +380,11 @@ class PreviewController {
     this.render();
   }
 
-  openInPanel() {
+  async openInPanel() {
     if (this.hidden) {
-      this.toggleHidden(false);
-      return;
+      const hadPanels = !!(this.hiddenState && this.hiddenState.panels);
+      await this.toggleHidden(false);
+      if (hadPanels) return;
     }
     const file = this.targetFile();
     const panel = vscode.window.createWebviewPanel(
@@ -490,7 +496,8 @@ class PreviewController {
     }
 
     const cfg = vscode.workspace.getConfiguration(CONFIG, folder.uri);
-    const root = findProjectRoot(file, folder.uri.fsPath);
+    const stopAt = (vscode.workspace.getWorkspaceFolder(vscode.Uri.file(file)) || folder).uri.fsPath;
+    const root = findProjectRoot(file, stopAt);
     const started = Date.now();
     try {
       const result = await bundleComponent({

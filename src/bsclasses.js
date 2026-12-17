@@ -88,7 +88,7 @@ breadcrumb-item pagination page-item page-link progress progress-bar spinner-bor
 accordion-item accordion-header accordion-button accordion-collapse accordion-body visually-hidden
 vstack hstack overflow-hidden overflow-auto mh-100 mw-100 w-50 w-75 w-25 h-50 vh-100 min-vh-100 fixed-top
 sticky-top z-3 opacity-50 align-middle align-self-center justify-content-end justify-content-around
-d-inline-block d-inline d-grid d-md-flex d-md-none d-lg-block d-none d-md-block order-1 order-2 offset-md-2
+d-inline-block d-inline d-grid d-md-flex d-md-none d-lg-block d-md-block order-1 order-2 offset-md-2
 col-auto col-lg-6 col-lg-3 col-md-3 col-md-8 col-lg-8 col-sm-12 col-xl-4 row-cols-2 row-cols-lg-4
 mx-2 mx-3 my-2 my-3 my-5 mt-1 mt-auto me-1 me-auto ms-1 pt-3 pb-3 pt-2 pb-2 ps-3 pe-3 px-2 px-5 p-1 p-5
 border-primary border-secondary border-light border-start border-end rounded-0 rounded-top rounded-bottom
@@ -113,7 +113,9 @@ const FAMILIES = [
   [new RegExp(`^btn-(?:outline-)?(?:${COLOR})$`), () => 'btn-color'],
   [/^(btn|form-control|form-select|input-group|pagination|btn-group|modal|table)-(sm|lg|xl)$/, (m) => `${m[1]}-size`],
   [new RegExp(`^(text-bg|text|bg|border|alert|table|list-group-item|link|link-underline|focus-ring|navbar)-(?:${COLOR})$`), (m) => `${m[1]}-color`],
-  [new RegExp(`^([mp][tbsexy]?)-(?:(${BP})-)?(?:n?[0-5]|auto)$`), (m) => `${m[1]}-${m[2] || ''}`],
+  [/^pe-(?:none|auto)$/, () => 'pe'],
+  [new RegExp(`^(m[tbsexy]?)-(?:(${BP})-)?(?:n?[0-5]|auto)$`), (m) => `${m[1]}-${m[2] || ''}`],
+  [new RegExp(`^(p[tbsexy]?)-(?:(${BP})-)?[0-5]$`), (m) => `${m[1]}-${m[2] || ''}`],
   [new RegExp(`^d-(?:(${BP})-)?(?:none|inline|inline-block|block|grid|inline-grid|table|table-row|table-cell|flex|inline-flex)$`), (m) => `d-${m[1] || ''}`],
   [new RegExp(`^text-(?:(${BP})-)?(?:start|end|center)$`), (m) => `text-align-${m[1] || ''}`],
   [/^text-(?:lowercase|uppercase|capitalize)$/, () => 'text-transform'],
@@ -130,7 +132,11 @@ const FAMILIES = [
   [new RegExp(`^(order|gap|row-gap|column-gap|g|gx|gy|row-cols|offset)-(?:(${BP})-)?[a-z0-9]+$`), (m) => `${m[1]}-${m[2] || ''}`],
   [new RegExp(`^col(?:-(${BP}))?(?:-(?:\\d+|auto))?$`), (m) => `col-${m[1] || ''}`],
   [new RegExp(`^container(?:-(?:${BP}|fluid))?$`), () => 'container'],
-  [/^(fs|fw|fst|lh|display|z|opacity|position|overflow|overflow-x|overflow-y|object-fit|user-select|pe|w|h|mw|mh|vw|vh|min-vw|min-vh|ratio|shadow|top|bottom|start|end|placeholder|spinner|progress-bar)-[a-z0-9x-]+$/,
+  [new RegExp(`^object-fit-(?:(${BP})-)?(?:contain|cover|fill|scale|none)$`), (m) => `object-fit-${m[1] || ''}`],
+  [/^spinner-(?:border|grow)$/, () => 'spinner-kind'],
+  [/^placeholder-(?:xs|sm|lg)$/, () => 'placeholder-size'],
+  [/^placeholder-(?:glow|wave)$/, () => 'placeholder-anim'],
+  [/^(fs|fw|fst|lh|display|z|opacity|position|overflow-x|overflow-y|overflow|user-select|w|h|mw|mh|vw|vh|min-vw|min-vh|ratio|shadow|top|bottom|start|end)-[a-z0-9x-]+$/,
     (m) => m[1]],
   [/^shadow$/, () => 'shadow'],
   [/^rounded(?:-(?:[0-5]|circle|pill))?$/, () => 'rounded'],
@@ -174,7 +180,10 @@ let cached;
 function catalog() {
   if (cached) return cached;
   const names = classNamesFromCss(fs.readFileSync(CSS_FILE, 'utf8'));
-  const popular = new Map(POPULAR.map((n, i) => [n, i]));
+  const popular = new Map();
+  POPULAR.forEach((n, i) => {
+    if (!popular.has(n)) popular.set(n, i);
+  });
   const classes = names.map((name) => {
     const group = GROUPS.findIndex((g) => g.re.test(name));
     let rank;
