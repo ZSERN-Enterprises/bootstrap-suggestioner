@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="media/logo.jpg" alt="ZSERN — React Suggestioner" width="220" />
+  <img src="media/logo.jpg" alt="ZSERN — Bootstrap Suggestioner" width="220" />
 </p>
 
-# React Suggestioner
+# Bootstrap Suggestioner
 
-Na liście rozszerzeń: **React Suggestioner** (`ZSERN-Enterprises.react-suggestioner`), na pasku aktywności: **React Suggestioner**.
+Na liście rozszerzeń: **Bootstrap Suggestioner** (`ZSERN-Enterprises.bootstrap-suggestioner`), na pasku aktywności: **Bootstrap Suggestioner**.
 
-Wtyczka VS Code, która dodaje ikonę **React Suggestioner** do paska bocznego (Activity Bar). Po kliknięciu ikony w panelu bocznym pojawia się **wyrenderowany podgląd** wybranego komponentu React z otwartego projektu.
+Wtyczka VS Code, która dodaje ikonę **Bootstrap Suggestioner** do paska bocznego (Activity Bar). Po kliknięciu ikony w panelu bocznym pojawia się **wyrenderowany podgląd** wybranego komponentu React z otwartego projektu.
 
 ## Jak działa
 
@@ -81,14 +81,14 @@ Fonty z `url(...)` w lokalnym CSS (np. Bootstrap Icons) są wbudowywane w podgl�
 ## Użycie
 
 1. Otwórz folder z projektem React i zainstaluj zależności (`npm install`).
-2. Kliknij ikonę React Suggestioner na pasku bocznym.
-3. Wskaż plik ikoną **Wybierz plik do podglądu** (📄) na pasku widoku albo kliknij plik prawym przyciskiem w Eksploratorze i wybierz **Pokaż w React Suggestioner**.
+2. Kliknij ikonę Bootstrap Suggestioner na pasku bocznym.
+3. Wskaż plik ikoną **Wybierz plik do podglądu** (📄) na pasku widoku albo kliknij plik prawym przyciskiem w Eksploratorze i wybierz **Pokaż w Bootstrap Suggestioner**.
 
 Przyciski na pasku widoku: wybór pliku, odświeżenie, otwarcie podglądu w dużej karcie edytora i otwarcie pliku źródłowego. W menu „…” jest też ukrywanie wtyczki (Ctrl+Alt+H).
 
 ## Ukrywanie do zrzutów ekranu
 
-**Ctrl+Alt+H** (na Macu Cmd+Alt+H) lub komenda **React Suggestioner: Ukryj/pokaż React Suggestioner** chowa całą wtyczkę: ikonę na pasku aktywności, podgląd, przybornik, podglądy otwarte w edytorze i nakładki trybu projektowania. Ponowne **Ctrl+Alt+H** przywraca wszystko tak, jak było. Stan nie jest zapamiętywany, więc po przeładowaniu okna wtyczka jest znów widoczna. Skrót można zmienić w *Plik → Preferencje → Skróty klawiaturowe*.
+**Ctrl+Alt+H** (na Macu Cmd+Alt+H) lub komenda **Bootstrap Suggestioner: Ukryj/pokaż Bootstrap Suggestioner** chowa całą wtyczkę: ikonę na pasku aktywności, podgląd, przybornik, podglądy otwarte w edytorze i nakładki trybu projektowania. Ponowne **Ctrl+Alt+H** przywraca wszystko tak, jak było. Stan nie jest zapamiętywany, więc po przeładowaniu okna wtyczka jest znów widoczna. Skrót można zmienić w *Plik → Preferencje → Skróty klawiaturowe*.
 
 VS Code nie dostaje informacji o tym, że robisz zrzut ekranu, więc ukrywanie trzeba włączyć samemu przed zrzutem.
 
@@ -120,8 +120,8 @@ npm run test:classes          # katalog i edycja klas Bootstrapa
 npm run test:imports          # importy Bootstrapa (npm / lokalna kopia)
 npm run test:local-bootstrap  # lokalnie pobrany Bootstrap (bez npm, bez sieci)
 npm run test:integration      # test w prawdziwym VS Code
-npm run package    # tworzy react-suggestioner-<wersja>.vsix
-code --install-extension react-suggestioner-0.1.0.vsix
+npm run package    # tworzy bootstrap-suggestioner-<wersja>.vsix
+code --install-extension bootstrap-suggestioner-0.1.0.vsix
 ```
 
 W folderze `example-react-app` jest przykładowy projekt do testów. Uruchom w nim `npm install` i otwórz go w VS Code — albo otwórz katalog główny wtyczki i naciśnij **F5**, aby uruchomić ją bezpośrednio na `example-react-app`.

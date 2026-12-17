@@ -1,6 +1,6 @@
 # Historia zmian (Changelog)
 
-Wszystkie istotne zmiany w rozszerzeniu **React Suggestioner** są dokumentowane w tym pliku.
+Wszystkie istotne zmiany w rozszerzeniu **Bootstrap Suggestioner** są dokumentowane w tym pliku.
 
 ## [0.1.0] - 2026-12-17
 

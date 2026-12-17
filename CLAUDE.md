@@ -1,6 +1,6 @@
-# React Suggestioner: zasady projektu
+# Bootstrap Suggestioner: zasady projektu
 
-Identyfikator wtyczki: `ZSERN-Enterprises.react-suggestioner`. Ustawienia i komendy nadal mają prefiks `reactPreview.`.
+Identyfikator wtyczki: `ZSERN-Enterprises.bootstrap-suggestioner`. Ustawienia i komendy nadal mają prefiks `reactPreview.`.
 
 ## NAJWAŻNIEJSZE: wtyczka musi działać w 100% offline
 
