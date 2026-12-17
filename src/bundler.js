@@ -113,6 +113,47 @@ function readIndexHtmlAssets(root) {
   return result;
 }
 
+const SOURCE_TAG_RUNTIME = '__react_preview_jsx';
+const SOURCE_ATTR = 'data-rp-src';
+
+/**
+ * JSX runtime shim: forwards to the project's react/jsx-dev-runtime and tags every DOM element
+ * with data-rp-src="<file>:<line>:<column>" (column 1-based, file relative to the project root),
+ * so the designer knows which JSX element produced it.
+ */
+function sourceTagPlugin(root) {
+  return {
+    name: 'react-preview-source-tags',
+    setup(build) {
+      build.onResolve({ filter: new RegExp(`^${SOURCE_TAG_RUNTIME}/jsx-dev-runtime$`) }, () => ({
+        path: 'jsx-dev-runtime',
+        namespace: 'react-preview-jsx',
+      }));
+      build.onLoad({ filter: /.*/, namespace: 'react-preview-jsx' }, () => ({
+        resolveDir: root,
+        loader: 'js',
+        contents: `
+import * as R from "react/jsx-dev-runtime";
+export const Fragment = R.Fragment;
+export function jsxDEV(type, props, key, isStatic, source, self) {
+  if (typeof type === "string" && source && source.fileName && props) {
+    props = Object.assign({}, props, { ${JSON.stringify(SOURCE_ATTR)}: source.fileName + ":" + source.lineNumber + ":" + source.columnNumber });
+  }
+  return R.jsxDEV(type, props, key, isStatic, source, self);
+}
+`,
+      }));
+    },
+  };
+}
+
+/** Parses a data-rp-src value into an absolute file path and a 1-based line/column. */
+function parseSourceTag(root, value) {
+  const m = /^(.*):(\d+):(\d+)$/.exec(value || '');
+  if (!m) return undefined;
+  return { file: path.resolve(root, m[1]), line: Number(m[2]), column: Number(m[3]) };
+}
+
 function buildEntry({ target, extras, reactMajor }) {
   const useClient = reactMajor === null || reactMajor >= 18;
   const lines = [];
@@ -158,7 +199,8 @@ function buildEntry({ target, extras, reactMajor }) {
  * @param {{ root: string, file: string, extraImports?: string[] }} opts
  * @returns {Promise<{ js: string, css: string, warnings: string[], inputs: string[] }>}
  */
-async function bundleComponent({ root, file, extraImports = [], indexHtml = true }) {
+async function bundleComponent({ root: rootIn, file, extraImports = [], indexHtml = true }) {
+  const root = path.resolve(rootIn);
   const absFile = path.isAbsolute(file) ? file : path.resolve(root, file);
   if (!fs.existsSync(absFile)) {
     const err = new Error(`Nie znaleziono pliku: ${absFile}`);
@@ -186,6 +228,7 @@ async function bundleComponent({ root, file, extraImports = [], indexHtml = true
     reactMajor,
   });
 
+  const automaticJsx = reactMajor === null || reactMajor >= 17;
   const result = await esbuild.build({
     stdin: {
       contents,
@@ -200,7 +243,9 @@ async function bundleComponent({ root, file, extraImports = [], indexHtml = true
     format: 'iife',
     platform: 'browser',
     target: 'es2020',
-    jsx: reactMajor !== null && reactMajor < 17 ? 'transform' : 'automatic',
+    ...(automaticJsx
+      ? { jsx: 'automatic', jsxDev: true, jsxImportSource: SOURCE_TAG_RUNTIME, plugins: [sourceTagPlugin(root)] }
+      : { jsx: 'transform' }),
     loader: ASSET_LOADERS,
     define: {
       'process.env.NODE_ENV': '"development"',
@@ -252,4 +297,4 @@ function describeError(err) {
   return (err && err.message) || String(err);
 }
 
-module.exports = { bundleComponent, describeError };
+module.exports = { bundleComponent, describeError, parseSourceTag, SOURCE_ATTR };

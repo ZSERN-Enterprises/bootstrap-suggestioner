@@ -1,6 +1,16 @@
 'use strict';
 
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+
+let designerScript;
+function designerJs() {
+  if (designerScript === undefined) {
+    designerScript = fs.readFileSync(path.join(__dirname, '..', 'media', 'designer.js'), 'utf8');
+  }
+  return designerScript;
+}
 
 function escapeHtml(s) {
   return String(s)
@@ -49,8 +59,11 @@ function csp(cspSource, nonce) {
   ].join('; ');
 }
 
-/** Page that renders a bundled component. */
-function previewHtml({ js, css, scripts = [], cspSource, background }) {
+/**
+ * Page that renders a bundled component.
+ * `designer` ({ categories, items }) turns on the WPF-like design surface with the Bootstrap toolbox.
+ */
+function previewHtml({ js, css, scripts = [], cspSource, background, designer }) {
   const nonce = crypto.randomBytes(16).toString('base64');
   return `<!DOCTYPE html>
 <html lang="pl">
@@ -80,6 +93,12 @@ function previewHtml({ js, css, scripts = [], cspSource, background }) {
 </script>
 ${scripts.map((s) => `<script nonce="${nonce}">${escapeTagContent(s.code, 'script')}</script>`).join('\n')}
 <script nonce="${nonce}">${escapeTagContent(js, 'script')}</script>
+${
+  designer
+    ? `<script nonce="${nonce}">window.__RP_DESIGNER__ = ${JSON.stringify(designer).replace(/</g, '\\u003c')};</script>
+<script nonce="${nonce}">${escapeTagContent(designerJs(), 'script')}</script>`
+    : ''
+}
 </body>
 </html>`;
 }

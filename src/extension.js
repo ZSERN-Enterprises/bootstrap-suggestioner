@@ -3,12 +3,18 @@
 const fs = require('fs');
 const path = require('path');
 const vscode = require('vscode');
-const { bundleComponent, describeError } = require('./bundler');
+const { bundleComponent, describeError, parseSourceTag } = require('./bundler');
 const { previewHtml, messageHtml, escapeHtml } = require('./html');
+const toolbox = require('./toolbox');
+const { computeInsertion } = require('./inserter');
 
 const CONFIG = 'reactPreview';
 const SOURCE_GLOB = '**/*.{jsx,tsx,js,ts}';
 const SOURCE_EXCLUDE = '**/{node_modules,dist,build,out,.next,coverage}/**';
+const TOOLBOX_VIEW = 'reactPreview.toolbox';
+const TOOLBOX_MIME = `application/vnd.code.tree.${TOOLBOX_VIEW.toLowerCase()}`;
+const JSX_LANGUAGES = ['javascriptreact', 'typescriptreact', 'javascript', 'typescript'];
+const POSITION_LABELS = { before: 'przed', inside: 'wewnątrz', after: 'za' };
 
 /** Nearest folder containing package.json, walking up from `file` but not past `stopAt`. */
 function findProjectRoot(file, stopAt) {
@@ -35,6 +41,100 @@ class PreviewController {
     this.inputs = new Set();
     this.renderSeq = 0;
     this.output = vscode.window.createOutputChannel('React Preview');
+    this.designMode = context.workspaceState.get('reactPreview.designMode', false);
+    vscode.commands.executeCommand('setContext', 'reactPreview.designMode', this.designMode);
+  }
+
+  // ---- design mode (WPF-like designer surface) ---------------------------
+
+  async setDesignMode(on) {
+    this.designMode = !!on;
+    await this.context.workspaceState.update('reactPreview.designMode', this.designMode);
+    await vscode.commands.executeCommand('setContext', 'reactPreview.designMode', this.designMode);
+    this.paintAll();
+  }
+
+  /** Handles messages posted by the preview webview (designer). */
+  async onMessage(msg, webview) {
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.type === 'insert') {
+      try {
+        const text = await this.insertFromDesigner(msg);
+        webview.postMessage({ type: 'insert-result', ok: true, message: text });
+      } catch (err) {
+        const message = (err && err.message) || String(err);
+        webview.postMessage({ type: 'insert-result', ok: false, message });
+        vscode.window.showWarningMessage(`React Preview: ${message}`);
+      }
+    } else if (msg.type === 'reveal') {
+      await this.revealSource(msg.src);
+    }
+  }
+
+  sourceLocation(src) {
+    const loc = this.state.root && parseSourceTag(this.state.root, src);
+    if (!loc) throw new Error('Nie rozpoznano położenia elementu w kodzie. Odśwież podgląd.');
+    return loc;
+  }
+
+  /** Writes a toolbox item into the source file next to / inside the element the user dropped it on. */
+  async insertFromDesigner({ item, src, position }) {
+    const jsx = toolbox.itemJsx(item);
+    if (!jsx) throw new Error(`Nieznany element przybornika: ${item}`);
+    if (!POSITION_LABELS[position]) throw new Error(`Nieznana pozycja: ${position}`);
+    const loc = this.sourceLocation(src);
+    const uri = vscode.Uri.file(loc.file);
+    const doc = await vscode.workspace.openTextDocument(uri);
+    if (doc.isDirty) {
+      throw new Error(`Plik ${path.basename(loc.file)} ma niezapisane zmiany. Zapisz go (podgląd się odświeży) i upuść element jeszcze raz.`);
+    }
+    const editor = vscode.window.visibleTextEditors.find((e) => e.document === doc);
+    const indentUnit = editor && editor.options.insertSpaces === false ? '\t' : editor ? ' '.repeat(Number(editor.options.tabSize) || 2) : undefined;
+    const edit = computeInsertion(doc.getText(), loc, position, jsx, { fileName: loc.file, indentUnit });
+
+    const we = new vscode.WorkspaceEdit();
+    const range = new vscode.Range(doc.positionAt(edit.start), doc.positionAt(edit.end));
+    we.replace(uri, range, edit.text);
+    if (!(await vscode.workspace.applyEdit(we))) throw new Error('VS Code odrzucił zmianę pliku.');
+    await doc.save(); // triggers the preview refresh
+
+    if (editor) {
+      const start = doc.positionAt(edit.start);
+      const end = doc.positionAt(edit.start + edit.text.length);
+      editor.selection = new vscode.Selection(start, end);
+      editor.revealRange(new vscode.Range(start, end), vscode.TextEditorRevealType.InCenterIfOutsideViewport);
+    }
+    const label = (toolbox.getItem(item) || {}).label || item;
+    const message = `Wstawiono „${label}” ${POSITION_LABELS[edit.position]} elementem (${path.basename(loc.file)}:${loc.line}).`;
+    this.output.appendLine(message);
+    return message;
+  }
+
+  async revealSource(src) {
+    const loc = this.sourceLocation(src);
+    const pos = new vscode.Position(loc.line - 1, loc.column - 1);
+    const existing = vscode.window.visibleTextEditors.find((e) => e.document.uri.fsPath.toLowerCase() === loc.file.toLowerCase());
+    await vscode.window.showTextDocument(vscode.Uri.file(loc.file), {
+      viewColumn: existing ? existing.viewColumn : vscode.ViewColumn.One,
+      selection: new vscode.Range(pos, pos),
+      preserveFocus: false,
+      preview: false,
+    });
+  }
+
+  /** Inserts a toolbox item at the cursor of the active editor (toolbox context menu / inline button). */
+  async insertAtCursor(itemOrNode) {
+    const id = typeof itemOrNode === 'string' ? itemOrNode : itemOrNode && itemOrNode.id;
+    const editor = vscode.window.activeTextEditor;
+    if (!editor) {
+      vscode.window.showInformationMessage('Otwórz plik JSX i ustaw kursor, albo przeciągnij element do edytora lub na podgląd.');
+      return;
+    }
+    const jsx = toolbox.itemJsx(id);
+    if (!jsx) return;
+    const pos = editor.selection.active;
+    const indent = /^[ \t]*/.exec(editor.document.lineAt(pos.line).text)[0];
+    await editor.insertSnippet(new vscode.SnippetString().appendText(toolbox.indentSnippet(jsx, indent)), editor.selection);
   }
 
   // ---- target file -------------------------------------------------------
@@ -119,6 +219,7 @@ class PreviewController {
   resolveWebviewView(view) {
     this.view = view;
     view.webview.options = this.webviewOptions();
+    view.webview.onDidReceiveMessage((m) => this.onMessage(m, view.webview));
     view.onDidDispose(() => {
       if (this.view === view) this.view = undefined;
     });
@@ -138,6 +239,7 @@ class PreviewController {
     );
     panel.iconPath = vscode.Uri.joinPath(this.context.extensionUri, 'media', 'icon.svg');
     this.panels.add(panel);
+    panel.webview.onDidReceiveMessage((m) => this.onMessage(m, panel.webview));
     panel.onDidDispose(() => this.panels.delete(panel));
     this.paint(panel.webview);
   }
@@ -162,6 +264,12 @@ class PreviewController {
           scripts: s.scripts,
           cspSource,
           background: vscode.workspace.getConfiguration(CONFIG).get('background'),
+          designer: this.designMode
+            ? {
+                categories: toolbox.CATEGORIES,
+                items: toolbox.ITEMS.map(({ id, category, label, js }) => ({ id, category, label, js: !!js })),
+              }
+            : undefined,
         });
         break;
       case 'no-folder':
@@ -240,7 +348,7 @@ class PreviewController {
       });
       if (seq !== this.renderSeq) return; // a newer render started meanwhile
       this.inputs = new Set(result.inputs.map((p) => path.normalize(p).toLowerCase()));
-      this.state = { kind: 'ok', js: result.js, css: result.css, scripts: result.scripts, file: rel };
+      this.state = { kind: 'ok', js: result.js, css: result.css, scripts: result.scripts, file: rel, root };
       this.output.appendLine(`[${new Date().toLocaleTimeString()}] ${rel}: zbudowano w ${Date.now() - started} ms`);
       result.warnings.forEach((w) => this.output.appendLine(`  ostrzeżenie: ${w}`));
     } catch (err) {
@@ -271,11 +379,85 @@ class PreviewController {
   }
 }
 
+/** Toolbox tree: categories -> Bootstrap items. Items can be dragged into a JSX editor or onto the preview. */
+class ToolboxProvider {
+  getChildren(node) {
+    if (!node) return toolbox.CATEGORIES.map((c) => ({ kind: 'category', ...c }));
+    if (node.kind === 'category') return toolbox.ITEMS.filter((i) => i.category === node.id).map((i) => ({ kind: 'item', ...i }));
+    return [];
+  }
+
+  getTreeItem(node) {
+    if (node.kind === 'category') {
+      const t = new vscode.TreeItem(node.label, vscode.TreeItemCollapsibleState.Expanded);
+      t.iconPath = new vscode.ThemeIcon(node.icon);
+      t.contextValue = 'category';
+      return t;
+    }
+    const t = new vscode.TreeItem(node.label, vscode.TreeItemCollapsibleState.None);
+    t.id = `item:${node.id}`;
+    t.iconPath = new vscode.ThemeIcon('symbol-snippet');
+    t.description = node.js ? 'JS' : undefined;
+    t.contextValue = 'toolboxItem';
+    const md = new vscode.MarkdownString();
+    md.appendMarkdown(`**${node.label}**${node.js ? ' · wymaga JavaScriptu Bootstrapa' : ''}\n\n`);
+    md.appendMarkdown('Przeciągnij do pliku JSX albo na podgląd w trybie projektowania.\n');
+    md.appendCodeblock(node.jsx.replace(/\$ID/g, '1'), 'jsx');
+    t.tooltip = md;
+    return t;
+  }
+}
+
+class ToolboxDragController {
+  constructor() {
+    this.dragMimeTypes = [TOOLBOX_MIME, 'text/plain'];
+    this.dropMimeTypes = [];
+  }
+
+  handleDrag(source, dataTransfer) {
+    const node = source.find((n) => n.kind === 'item');
+    if (!node) return;
+    dataTransfer.set(TOOLBOX_MIME, new vscode.DataTransferItem(node.id));
+    // fallback for drop targets without our provider (plain text editors, other fields)
+    dataTransfer.set('text/plain', new vscode.DataTransferItem(toolbox.itemJsx(node.id)));
+  }
+}
+
+/** Drop of a toolbox item into a JSX/TSX editor: inserts the JSX indented to the drop line. */
+const toolboxDropProvider = {
+  async provideDocumentDropEdits(document, position, dataTransfer) {
+    const entry = dataTransfer.get(TOOLBOX_MIME);
+    if (!entry) return undefined;
+    const raw = await entry.asString();
+    const id = raw.trim().replace(/^item:/, '');
+    const jsx = toolbox.itemJsx(id);
+    if (!jsx) return undefined;
+    const indent = /^[ \t]*/.exec(document.lineAt(position.line).text)[0];
+    const edit = new vscode.DocumentDropEdit(toolbox.indentSnippet(jsx, indent));
+    edit.title = `Wstaw Bootstrap: ${toolbox.getItem(id).label}`;
+    return edit;
+  },
+};
+
 function activate(context) {
   const controller = new PreviewController(context);
+  const toolboxView = vscode.window.createTreeView(TOOLBOX_VIEW, {
+    treeDataProvider: new ToolboxProvider(),
+    dragAndDropController: new ToolboxDragController(),
+    showCollapseAll: true,
+  });
 
   context.subscriptions.push(
     controller.output,
+    toolboxView,
+    vscode.languages.registerDocumentDropEditProvider(
+      JSX_LANGUAGES.map((language) => ({ language })),
+      toolboxDropProvider,
+      { dropMimeTypes: [TOOLBOX_MIME] },
+    ),
+    vscode.commands.registerCommand('reactPreview.designOn', () => controller.setDesignMode(true)),
+    vscode.commands.registerCommand('reactPreview.designOff', () => controller.setDesignMode(false)),
+    vscode.commands.registerCommand('reactPreview.insertItem', (node) => controller.insertAtCursor(node)),
     vscode.window.registerWebviewViewProvider('reactPreview.view', controller, {
       webviewOptions: { retainContextWhenHidden: true },
     }),
@@ -296,7 +478,7 @@ function activate(context) {
     vscode.workspace.onDidChangeWorkspaceFolders(() => controller.render()),
   );
 
-  return { controller }; // used by the integration test
+  return { controller, toolboxDropProvider, TOOLBOX_MIME }; // used by the integration test
 }
 
 function deactivate() {}

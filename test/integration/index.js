@@ -77,8 +77,56 @@ exports.run = async function () {
       controller.state.kind === 'ok' && lhtml.includes('marker-public') && lhtml.includes('bs.dropdown') && !lhtml.includes('should-be-ignored'),
       controller.state.kind + ' ' + (controller.state.details || ''));
 
-    // restore settings
+    // ---- Bootstrap toolbox / WPF-like designer ----
     await vscode.workspace.getConfiguration('reactPreview').update('extraImports', extraBefore, vscode.ConfigurationTarget.Workspace);
+    await vscode.workspace.getConfiguration('reactPreview').update('file', 'src/App.jsx', vscode.ConfigurationTarget.Workspace);
+    await sleep(300);
+    await waitFor(() => controller.state.kind === 'ok' && controller.state.file.endsWith('App.jsx'));
+    const appPath = path.join(root, 'src', 'App.jsx');
+    const appOriginal = fs.readFileSync(appPath, 'utf8');
+    check('preview DOM elements carry source tags', controller.view.webview.html.includes('data-rp-src'));
+
+    await vscode.commands.executeCommand('reactPreview.designOn');
+    check('design mode adds toolbox to preview', controller.designMode && controller.view.webview.html.includes('__RP_DESIGNER__'));
+
+    // drop "Alert" inside the container <div> (App.jsx line 8, col 5), as the webview would post it
+    const posted = [];
+    const fakeWebview = { postMessage: (m) => posted.push(m) };
+    await controller.onMessage({ type: 'insert', item: 'alert', src: 'src/App.jsx:8:5', position: 'inside' }, fakeWebview);
+    const appAfter = fs.readFileSync(appPath, 'utf8');
+    check('designer drop writes JSX into the source file', posted[0] && posted[0].ok && /\n      <div className="alert alert-primary" role="alert">Informacja dla użytkownika.<\/div>\n    <\/div>/.test(appAfter), JSON.stringify(posted[0]));
+    await waitFor(() => controller.state.kind === 'ok' && controller.view.webview.html.includes('Informacja dla u'));
+    check('preview refreshes with the dropped element', controller.view.webview.html.includes('Informacja dla u'));
+
+    // dropping on a stale position gives a clear error, file untouched
+    const before2 = fs.readFileSync(appPath, 'utf8');
+    await controller.onMessage({ type: 'insert', item: 'alert', src: 'src/App.jsx:2:1', position: 'inside' }, fakeWebview);
+    check('bad position -> error message, file unchanged', posted[1] && !posted[1].ok && fs.readFileSync(appPath, 'utf8') === before2, JSON.stringify(posted[1]));
+
+    // click on an element in the designer -> reveal its JSX
+    await controller.onMessage({ type: 'reveal', src: 'src/App.jsx:9:7' }, fakeWebview);
+    const ed = vscode.window.activeTextEditor;
+    check('click reveals source line', ed && ed.document.uri.fsPath.toLowerCase() === appPath.toLowerCase() && ed.selection.active.line === 8 && ed.selection.active.character === 6,
+      ed && `${ed.document.uri.fsPath}:${ed.selection.active.line}:${ed.selection.active.character}`);
+
+    // drag from the toolbox tree into the editor -> DocumentDropEditProvider
+    const { toolboxDropProvider, TOOLBOX_MIME } = ext.exports;
+    const dt = new vscode.DataTransfer();
+    dt.set(TOOLBOX_MIME, new vscode.DataTransferItem('badge'));
+    const dropEdit = await toolboxDropProvider.provideDocumentDropEdits(ed.document, new vscode.Position(9, 6), dt, new vscode.CancellationTokenSource().token);
+    check('drop from toolbox tree into editor gives JSX', dropEdit && String(dropEdit.insertText).includes('badge text-bg-primary'), dropEdit && String(dropEdit.insertText));
+
+    // toolbox context menu: insert at cursor
+    ed.selection = new vscode.Selection(new vscode.Position(9, 6), new vscode.Position(9, 6));
+    await vscode.commands.executeCommand('reactPreview.insertItem', { kind: 'item', id: 'h3' });
+    check('insert at cursor command', ed.document.getText().includes('<h3>Nagłówek sekcji</h3>'));
+    await vscode.commands.executeCommand('workbench.action.files.revert');
+
+    await vscode.commands.executeCommand('reactPreview.designOff');
+    check('design mode off removes toolbox', !controller.designMode && !controller.view.webview.html.includes('__RP_DESIGNER__'));
+    fs.writeFileSync(appPath, appOriginal);
+
+    // restore settings
     await vscode.workspace.getConfiguration('reactPreview').update('file', 'src/App.jsx', vscode.ConfigurationTarget.Workspace);
     await waitFor(() => controller.state.kind === 'ok' && controller.state.file.endsWith('App.jsx'));
   } catch (e) {

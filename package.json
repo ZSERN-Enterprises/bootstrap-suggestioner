@@ -1,7 +1,7 @@
 {
   "name": "react-file-preview",
   "displayName": "React File Preview",
-  "description": "Ikona w pasku bocznym, która renderuje podgląd wybranego komponentu React z projektu.",
+  "description": "Ikona w pasku bocznym z podglądem komponentu React i przybornikiem Bootstrapa: przeciągaj gotowe elementy do kodu lub na podgląd, jak w projektancie WPF.",
   "version": "0.1.0",
   "publisher": "zsern-enterprises",
   "license": "MIT",
@@ -30,6 +30,11 @@
           "type": "webview",
           "id": "reactPreview.view",
           "name": "Podgląd"
+        },
+        {
+          "id": "reactPreview.toolbox",
+          "name": "Przybornik Bootstrap",
+          "icon": "media/icon.svg"
         }
       ]
     },
@@ -62,10 +67,38 @@
         "command": "reactPreview.previewThisFile",
         "title": "Pokaż w React Preview",
         "category": "React Preview"
+      },
+      {
+        "command": "reactPreview.designOn",
+        "title": "Tryb projektowania (przeciągaj elementy Bootstrapa)",
+        "category": "React Preview",
+        "icon": "$(tools)"
+      },
+      {
+        "command": "reactPreview.designOff",
+        "title": "Wyłącz tryb projektowania (interakcja z podglądem)",
+        "category": "React Preview",
+        "icon": "$(play)"
+      },
+      {
+        "command": "reactPreview.insertItem",
+        "title": "Wstaw w miejscu kursora",
+        "category": "React Preview",
+        "icon": "$(insert)"
       }
     ],
     "menus": {
       "view/title": [
+        {
+          "command": "reactPreview.designOn",
+          "when": "view == reactPreview.view && !reactPreview.designMode",
+          "group": "navigation@0"
+        },
+        {
+          "command": "reactPreview.designOff",
+          "when": "view == reactPreview.view && reactPreview.designMode",
+          "group": "navigation@0"
+        },
         {
           "command": "reactPreview.pickFile",
           "when": "view == reactPreview.view",
@@ -104,6 +137,22 @@
         {
           "command": "reactPreview.previewThisFile",
           "when": "false"
+        },
+        {
+          "command": "reactPreview.insertItem",
+          "when": "false"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "reactPreview.insertItem",
+          "when": "view == reactPreview.toolbox && viewItem == toolboxItem",
+          "group": "inline"
+        },
+        {
+          "command": "reactPreview.insertItem",
+          "when": "view == reactPreview.toolbox && viewItem == toolboxItem",
+          "group": "navigation"
         }
       ]
     },
@@ -143,11 +192,13 @@
   },
   "scripts": {
     "package": "vsce package",
-    "test": "node test/bundle-test.js",
+    "test": "node test/bundle-test.js && node test/inserter-test.js && node test/local-bootstrap-test.js",
     "test:integration": "node test/run-integration.js",
-    "test:local-bootstrap": "node test/local-bootstrap-test.js"
+    "test:local-bootstrap": "node test/local-bootstrap-test.js",
+    "test:inserter": "node test/inserter-test.js"
   },
   "dependencies": {
+    "@babel/parser": "^8.1.8",
     "esbuild": "^0.28.2"
   },
   "devDependencies": {

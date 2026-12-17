@@ -10,6 +10,24 @@ Wtyczka VS Code, która dodaje ikonę **React Preview** do paska bocznego (Activ
 - Po zapisaniu pliku, z którego korzysta podgląd, podgląd odświeża się sam.
 - Błędy kompilacji pokazują plik, linię i kolumnę. Błędy w trakcie działania wyświetlają się nad podglądem.
 
+## Przybornik Bootstrap: przeciąganie elementów jak w WPF
+
+W pasku bocznym, pod podglądem, jest widok **Przybornik Bootstrap** z gotowymi elementami Bootstrap 5 w JSX (36 sztuk w kategoriach: układ, tekst, przyciski, formularze, komponenty, nawigacja). Elementy oznaczone **JS** (dropdown, akordeon, navbar, alert z zamknięciem) potrzebują `bootstrap.bundle.js`, żeby były interaktywne.
+
+Elementy można wstawiać na trzy sposoby:
+
+1. **Przeciągnięcie do edytora.** Złap element w przyborniku i upuść w pliku `.jsx`/`.tsx`. JSX zostanie wstawiony w miejscu upuszczenia i dopasowany do wcięcia linii.
+2. **Przeciągnięcie na podgląd (projektant).** Kliknij 🛠 **Tryb projektowania** na pasku podglądu. Obok podglądu pojawi się przybornik. Przeciągnij element na wyrenderowany komponent, a niebieski wskaźnik pokaże, gdzie trafi:
+   - górna część elementu: **przed** nim,
+   - dolna część: **za** nim,
+   - środek kontenera (`div`, `form`, `ul`, `li`, `nav`…): **wewnątrz**, jako ostatnie dziecko.
+
+   Wtyczka dopisuje JSX do właściwego pliku źródłowego, także do komponentu potomnego (np. `Card.jsx`), zapisuje go i odświeża podgląd. Zmianę cofa się zwykłym Ctrl+Z w tym pliku.
+   **Kliknięcie** elementu w trybie projektowania otwiera jego kod. Aby znowu klikać przyciski w podglądzie, wyłącz tryb projektowania (▶).
+3. **Wstaw w miejscu kursora.** Użyj przycisku przy elemencie przybornika albo menu kontekstowego.
+
+Jeśli plik ma niezapisane zmiany, projektant poprosi o zapisanie go, bo pozycje elementów pochodzą z ostatniej zbudowanej wersji.
+
 ## Działa offline
 
 Wtyczka nie potrzebuje internetu. esbuild jest zapakowany w `.vsix`, React pochodzi z `node_modules` Twojego projektu, a obrazy i fonty są wstawiane do podglądu jako `data:` URL.
@@ -44,6 +62,7 @@ Przyciski na pasku widoku: wybór pliku, odświeżenie, otwarcie podglądu w du�
 
 ## Ograniczenia
 
+- Projektant wstawia elementy tylko obok elementów HTML zapisanych w JSX projektu. Elementów wyrenderowanych przez biblioteki z `node_modules` nie da się wskazać bezpośrednio.
 - Komponent renderuje się bez propsów, więc taki, który ich wymaga, najlepiej podglądać przez opakowanie (np. plik `*.preview.jsx`, który przekazuje przykładowe dane).
 - Brak obsługi specyfiki konkretnych bundlerów, np. `import { ReactComponent } from './x.svg'` z CRA czy `?url`/`?raw` z Vite.
 - Komponent, który wymaga providerów (router, store), trzeba opakować w nie w pliku podglądu.
@@ -52,7 +71,8 @@ Przyciski na pasku widoku: wybór pliku, odświeżenie, otwarcie podglądu w du�
 
 ```powershell
 npm install
-npm test                      # test bundlera na example-react-app
+npm test                      # bundler + wstawianie JSX + lokalny Bootstrap
+npm run test:inserter         # tylko wstawianie JSX z przybornika
 npm run test:local-bootstrap  # lokalnie pobrany Bootstrap (bez npm, bez sieci)
 npm run test:integration      # test w prawdziwym VS Code
 npm run package    # tworzy react-file-preview-<wersja>.vsix

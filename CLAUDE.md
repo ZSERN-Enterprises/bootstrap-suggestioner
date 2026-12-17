@@ -21,12 +21,15 @@ Przy każdej nowej funkcji sprawdź: czy zadziała z wyłączonym internetem?
 - `src/extension.js`: rejestracja widoku w pasku bocznym, komendy, odświeżanie po zapisie.
 - `src/bundler.js`: pakowanie komponentu przez esbuild i zasoby z `index.html` (bez zależności od API VS Code, testowalne w Node).
 - `src/html.js`: HTML webview (CSP z nonce).
+- `src/toolbox.js`: biblioteka gotowych elementów Bootstrap 5 (JSX), `$ID` to unikalny sufiks.
+- `src/inserter.js`: wstawianie JSX do pliku (przed / wewnątrz / za elementem) przez `@babel/parser` (offline, w `.vsix`).
+- `media/designer.js`: projektant w webview (przybornik w Shadow DOM, drag & drop, kliknięcie otwiera kod). Elementy DOM mają `data-rp-src="plik:linia:kolumna"` z shima `jsx-dev-runtime` w `bundler.js`.
 - `example-react-app/`: przykład z Bootstrapem z npm.
 - `test/fixtures/local-bootstrap-app/`: przykład z lokalnie pobraną paczką Bootstrap i Bootstrap Icons, bez sieci i bez npm-owego bootstrapa.
 
 ## Testy
 
-- `npm test`: bundler na `example-react-app`.
+- `npm test`: bundler, wstawianie JSX (`test/inserter-test.js`) i lokalny Bootstrap.
 - `npm run test:local-bootstrap`: scenariusze lokalnego Bootstrapa.
 - `npm run test:integration`: test w prawdziwym VS Code (pobiera VS Code do `.vscode-test/`, potrzebna sieć tylko przy pierwszym uruchomieniu).
 - `npm run package`: buduje `.vsix` (esbuild tylko dla bieżącej platformy).
