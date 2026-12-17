@@ -65,7 +65,20 @@ exports.run = async function () {
     await vscode.commands.executeCommand('reactPreview.openInPanel');
     check('open in panel', controller.panels.size === 1 && [...controller.panels][0].webview.html.includes('Card'));
 
-    // restore setting
+    // Locally downloaded Bootstrap linked only from index.html (fixture project, no npm bootstrap)
+    const fixture = path.join(root, '..', 'test', 'fixtures', 'local-bootstrap-app', 'src', 'Plain.jsx');
+    const extraBefore = vscode.workspace.getConfiguration('reactPreview').get('extraImports');
+    await vscode.workspace.getConfiguration('reactPreview').update('extraImports', [], vscode.ConfigurationTarget.Workspace);
+    await vscode.workspace.getConfiguration('reactPreview').update('file', fixture, vscode.ConfigurationTarget.Workspace);
+    await sleep(300);
+    await waitFor(() => controller.state.kind !== 'loading' && controller.state.file && controller.state.file.endsWith('Plain.jsx'));
+    const lhtml = controller.view.webview.html;
+    check('local bootstrap from index.html: css + script in webview',
+      controller.state.kind === 'ok' && lhtml.includes('marker-public') && lhtml.includes('bs.dropdown') && !lhtml.includes('should-be-ignored'),
+      controller.state.kind + ' ' + (controller.state.details || ''));
+
+    // restore settings
+    await vscode.workspace.getConfiguration('reactPreview').update('extraImports', extraBefore, vscode.ConfigurationTarget.Workspace);
     await vscode.workspace.getConfiguration('reactPreview').update('file', 'src/App.jsx', vscode.ConfigurationTarget.Workspace);
     await waitFor(() => controller.state.kind === 'ok' && controller.state.file.endsWith('App.jsx'));
   } catch (e) {

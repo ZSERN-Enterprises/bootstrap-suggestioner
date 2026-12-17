@@ -121,7 +121,12 @@
             "type": "string"
           },
           "default": [],
-          "markdownDescription": "Dodatkowe pliki lub moduły ładowane przed komponentem, np. style globalne: `src/index.css`, `bootstrap/dist/css/bootstrap.min.css`."
+          "markdownDescription": "Dodatkowe pliki lub moduły ładowane przed komponentem, np. style globalne: `src/index.css`, `bootstrap/dist/css/bootstrap.min.css`, `/bootstrap/css/bootstrap.min.css` (ścieżka z `/` szuka pliku w `public/` i w katalogu projektu)."
+        },
+        "reactPreview.indexHtmlAssets": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Ładuj lokalne arkusze CSS (`<link rel=\"stylesheet\">`) i zwykłe skrypty (`<script src>`) z `index.html` lub `public/index.html` projektu, np. pobraną lokalnie paczkę Bootstrap. Skrypty `type=\"module\"` i adresy zdalne (CDN) są pomijane."
         },
         "reactPreview.autoRefresh": {
           "type": "boolean",
@@ -139,7 +144,8 @@
   "scripts": {
     "package": "vsce package",
     "test": "node test/bundle-test.js",
-    "test:integration": "node test/run-integration.js"
+    "test:integration": "node test/run-integration.js",
+    "test:local-bootstrap": "node test/local-bootstrap-test.js"
   },
   "dependencies": {
     "esbuild": "^0.28.2"

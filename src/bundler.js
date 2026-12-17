@@ -37,13 +37,80 @@ function packageMajor(root, name) {
   }
 }
 
+const toPosix = (p) => p.replace(/\\/g, '/');
+
+function isFile(p) {
+  try {
+    return fs.statSync(p).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Finds a local file for a path written the way a browser/dev server sees it.
+ * "/bootstrap/css/x.css" is a URL served from `public/` (CRA, Vite) or from the project root (Vite).
+ */
+function resolveLocalPath(root, spec, baseDir = root) {
+  const clean = spec.replace(/^%PUBLIC_URL%/, '').split(/[?#]/)[0];
+  const candidates = [];
+  if (/^[a-zA-Z]:[\\/]/.test(clean) || clean.startsWith('\\\\')) {
+    candidates.push(clean); // real absolute Windows path
+  } else if (clean.startsWith('/')) {
+    candidates.push(clean); // real absolute POSIX path
+    candidates.push(path.join(root, 'public', clean), path.join(root, clean));
+  } else {
+    candidates.push(path.resolve(baseDir, clean), path.join(root, 'public', clean));
+  }
+  return candidates.find(isFile);
+}
+
 /** Turns an entry of `extraImports` into an import specifier for the generated entry file. */
 function resolveExtraImport(root, spec) {
-  const candidate = path.isAbsolute(spec) ? spec : path.resolve(root, spec);
-  if (fs.existsSync(candidate)) {
-    return candidate.replace(/\\/g, '/');
-  }
+  const local = resolveLocalPath(root, spec);
+  if (local) return toPosix(local);
   return spec; // bare module name, e.g. bootstrap/dist/css/bootstrap.min.css
+}
+
+const isRemote = (url) => /^([a-z]+:)?\/\//i.test(url) || /^(data|blob):/i.test(url);
+
+function attr(tag, name) {
+  const m = tag.match(new RegExp(`\\s${name}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'));
+  return m ? (m[2] ?? m[3] ?? m[4]) : undefined;
+}
+
+/**
+ * Local stylesheets and classic scripts linked from the project's index.html
+ * (Vite: ./index.html, CRA: ./public/index.html), e.g. a downloaded Bootstrap.
+ * Module scripts are skipped: they are the app entry (main.jsx) and would mount the whole app.
+ */
+function readIndexHtmlAssets(root) {
+  const result = { htmlFile: undefined, styles: [], scripts: [], missing: [] };
+  const htmlFile = [path.join(root, 'index.html'), path.join(root, 'public', 'index.html')].find(isFile);
+  if (!htmlFile) return result;
+  result.htmlFile = htmlFile;
+  const html = fs.readFileSync(htmlFile, 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+  const baseDir = path.dirname(htmlFile);
+
+  for (const m of html.matchAll(/<link\b[^>]*>/gi)) {
+    const tag = m[0];
+    const rel = (attr(tag, 'rel') || '').toLowerCase().split(/\s+/);
+    const href = attr(tag, 'href');
+    if (!href || !rel.includes('stylesheet') || isRemote(href)) continue;
+    const file = resolveLocalPath(root, href, baseDir);
+    if (file) result.styles.push(file);
+    else result.missing.push(href);
+  }
+  for (const m of html.matchAll(/<script\b[^>]*>/gi)) {
+    const tag = m[0];
+    const src = attr(tag, 'src');
+    const type = (attr(tag, 'type') || '').toLowerCase();
+    if (!src || type === 'module' || isRemote(src)) continue;
+    const file = resolveLocalPath(root, src, baseDir);
+    if (file) result.scripts.push(file);
+    else result.missing.push(src);
+  }
+  return result;
 }
 
 function buildEntry({ target, extras, reactMajor }) {
@@ -91,7 +158,7 @@ function buildEntry({ target, extras, reactMajor }) {
  * @param {{ root: string, file: string, extraImports?: string[] }} opts
  * @returns {Promise<{ js: string, css: string, warnings: string[], inputs: string[] }>}
  */
-async function bundleComponent({ root, file, extraImports = [] }) {
+async function bundleComponent({ root, file, extraImports = [], indexHtml = true }) {
   const absFile = path.isAbsolute(file) ? file : path.resolve(root, file);
   if (!fs.existsSync(absFile)) {
     const err = new Error(`Nie znaleziono pliku: ${absFile}`);
@@ -108,7 +175,11 @@ async function bundleComponent({ root, file, extraImports = [] }) {
     throw err;
   }
 
-  const extras = extraImports.filter(Boolean).map((s) => resolveExtraImport(root, s));
+  const index = indexHtml ? readIndexHtmlAssets(root) : { styles: [], scripts: [], missing: [] };
+  const extras = [
+    ...index.styles.map(toPosix),
+    ...extraImports.filter(Boolean).map((s) => resolveExtraImport(root, s)),
+  ];
   const contents = buildEntry({
     target: absFile.replace(/\\/g, '/'),
     extras,
@@ -146,11 +217,24 @@ async function bundleComponent({ root, file, extraImports = [] }) {
     else if (out.path.endsWith('.css')) css += out.text;
   }
 
+  // Classic <script src> from index.html run as plain scripts (before the bundle), exactly as in
+  // the browser, so globals like window.bootstrap keep working.
+  const scripts = index.scripts.map((f) => ({ file: f, code: fs.readFileSync(f, 'utf8') }));
+  const warnings = result.warnings.map(formatMessage);
+  index.missing.forEach((ref) =>
+    warnings.push(`${index.htmlFile}: nie znaleziono lokalnego pliku "${ref}" (pominięto w podglądzie)`),
+  );
+
   return {
     js,
     css,
-    warnings: result.warnings.map(formatMessage),
-    inputs: Object.keys(result.metafile.inputs).map((p) => path.resolve(root, p)),
+    scripts,
+    warnings,
+    inputs: [
+      ...Object.keys(result.metafile.inputs).map((p) => path.resolve(root, p)),
+      ...(index.htmlFile ? [index.htmlFile] : []),
+      ...index.scripts,
+    ],
   };
 }
 

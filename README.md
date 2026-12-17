@@ -10,6 +10,20 @@ Wtyczka VS Code, która dodaje ikonę **React Preview** do paska bocznego (Activ
 - Po zapisaniu pliku, z którego korzysta podgląd, podgląd odświeża się sam.
 - Błędy kompilacji pokazują plik, linię i kolumnę. Błędy w trakcie działania wyświetlają się nad podglądem.
 
+## Działa offline
+
+Wtyczka nie potrzebuje internetu. esbuild jest zapakowany w `.vsix`, React pochodzi z `node_modules` Twojego projektu, a obrazy i fonty są wstawiane do podglądu jako `data:` URL.
+
+## Lokalnie pobrany Bootstrap (bez npm)
+
+Gdy Bootstrap jest pobraną paczką (np. `bootstrap-5.3.x-dist.zip` rozpakowany w projekcie), podgląd go znajdzie, jeśli jest:
+
+- **podlinkowany w `index.html`** (Vite) lub `public/index.html` (CRA): `<link rel="stylesheet" href="/bootstrap/css/bootstrap.min.css">` i `<script src="/bootstrap/js/bootstrap.bundle.min.js">`. Wtyczka wczytuje go automatycznie (ustawienie `reactPreview.indexHtmlAssets`). Skrypty uruchamiają się jak w przeglądarce, więc działa `window.bootstrap`. Adresy z CDN i skrypty `type="module"` są pomijane.
+- **importowany w komponencie**: `import './assets/bootstrap/css/bootstrap.min.css'`.
+- **podany w `reactPreview.extraImports`**: `"src/assets/bootstrap/css/bootstrap.min.css"` albo `"/bootstrap/css/bootstrap.min.css"` (ścieżka z `/` oznacza folder `public/` lub katalog projektu).
+
+Fonty z `url(...)` w lokalnym CSS (np. Bootstrap Icons) są wbudowywane w podgląd.
+
 ## Użycie
 
 1. Otwórz folder z projektem React i zainstaluj zależności (`npm install`).
@@ -24,6 +38,7 @@ Przyciski na pasku widoku: wybór pliku, odświeżenie, otwarcie podglądu w du�
 |---|---|---|
 | `reactPreview.file` | `src/App.jsx` | Plik do podglądu, ścieżka względem folderu projektu |
 | `reactPreview.extraImports` | `[]` | Style i moduły globalne ładowane przed komponentem, np. `["bootstrap/dist/css/bootstrap.min.css", "src/index.css"]` |
+| `reactPreview.indexHtmlAssets` | `true` | Wczytuj lokalne `<link rel="stylesheet">` i `<script src>` z `index.html` / `public/index.html` |
 | `reactPreview.autoRefresh` | `true` | Odświeżanie po zapisie |
 | `reactPreview.background` | `#ffffff` | Tło podglądu |
 
@@ -37,7 +52,9 @@ Przyciski na pasku widoku: wybór pliku, odświeżenie, otwarcie podglądu w du�
 
 ```powershell
 npm install
-npm test           # test bundlera na example-react-app
+npm test                      # test bundlera na example-react-app
+npm run test:local-bootstrap  # lokalnie pobrany Bootstrap (bez npm, bez sieci)
+npm run test:integration      # test w prawdziwym VS Code
 npm run package    # tworzy react-file-preview-<wersja>.vsix
 code --install-extension react-file-preview-0.1.0.vsix
 ```

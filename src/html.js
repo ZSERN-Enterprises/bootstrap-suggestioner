@@ -50,7 +50,7 @@ function csp(cspSource, nonce) {
 }
 
 /** Page that renders a bundled component. */
-function previewHtml({ js, css, cspSource, background }) {
+function previewHtml({ js, css, scripts = [], cspSource, background }) {
   const nonce = crypto.randomBytes(16).toString('base64');
   return `<!DOCTYPE html>
 <html lang="pl">
@@ -78,6 +78,7 @@ function previewHtml({ js, css, cspSource, background }) {
     window.addEventListener('unhandledrejection', function (e) { window.__reportPreviewError(e.reason); });
   })();
 </script>
+${scripts.map((s) => `<script nonce="${nonce}">${escapeTagContent(s.code, 'script')}</script>`).join('\n')}
 <script nonce="${nonce}">${escapeTagContent(js, 'script')}</script>
 </body>
 </html>`;

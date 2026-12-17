@@ -159,6 +159,7 @@ class PreviewController {
         html = previewHtml({
           js: s.js,
           css: s.css,
+          scripts: s.scripts,
           cspSource,
           background: vscode.workspace.getConfiguration(CONFIG).get('background'),
         });
@@ -235,10 +236,11 @@ class PreviewController {
         root,
         file,
         extraImports: cfg.get('extraImports') || [],
+        indexHtml: cfg.get('indexHtmlAssets') !== false,
       });
       if (seq !== this.renderSeq) return; // a newer render started meanwhile
       this.inputs = new Set(result.inputs.map((p) => path.normalize(p).toLowerCase()));
-      this.state = { kind: 'ok', js: result.js, css: result.css, file: rel };
+      this.state = { kind: 'ok', js: result.js, css: result.css, scripts: result.scripts, file: rel };
       this.output.appendLine(`[${new Date().toLocaleTimeString()}] ${rel}: zbudowano w ${Date.now() - started} ms`);
       result.warnings.forEach((w) => this.output.appendLine(`  ostrzeżenie: ${w}`));
     } catch (err) {
