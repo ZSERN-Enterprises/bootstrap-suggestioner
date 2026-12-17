@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="media/logo.jpg" alt="ZSERN — React File Preview-code" width="220" />
+</p>
+
 # React File Preview-code
 
 Na liście rozszerzeń: **React File Preview-code** (`zsern-enterprises.react-file-preview-code`), na pasku aktywności: **React Preview-code**.
