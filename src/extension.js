@@ -47,6 +47,35 @@ class PreviewController {
     vscode.commands.executeCommand('setContext', 'reactPreview.designMode', this.designMode);
   }
 
+  // ---- hide everything (screenshots) --------------------------------------
+
+  /**
+   * Hides the activity bar icon, both views, editor previews and designer overlays (and brings them back).
+   * The views have `when: !reactPreview.hidden`; VS Code drops the icon when none of its views is visible.
+   * Not persisted: a window reload always shows the extension again.
+   */
+  async toggleHidden(force) {
+    const hide = typeof force === 'boolean' ? force : !this.hidden;
+    if (hide === !!this.hidden) return this.hidden;
+    if (hide) {
+      this.hiddenState = { designMode: this.designMode, panels: this.panels.size, sidebarWasOurs: !!(this.view && this.view.visible) };
+      for (const p of [...this.panels]) p.dispose();
+      if (this.designMode) await this.setDesignMode(false);
+      this.hidden = true;
+      await vscode.commands.executeCommand('setContext', 'reactPreview.hidden', true);
+      vscode.window.setStatusBarMessage('React Preview ukryty: Ctrl+Alt+H, aby przywrócić', 4000);
+    } else {
+      this.hidden = false;
+      await vscode.commands.executeCommand('setContext', 'reactPreview.hidden', false);
+      const st = this.hiddenState || {};
+      if (st.designMode) await this.setDesignMode(true);
+      if (st.sidebarWasOurs) await vscode.commands.executeCommand('reactPreview.view.focus');
+      for (let i = 0; i < (st.panels || 0); i++) this.openInPanel();
+      this.hiddenState = undefined;
+    }
+    return this.hidden;
+  }
+
   // ---- design mode (WPF-like designer surface) ---------------------------
 
   async setDesignMode(on) {
@@ -310,6 +339,10 @@ class PreviewController {
   }
 
   openInPanel() {
+    if (this.hidden) {
+      this.toggleHidden(false);
+      return;
+    }
     const file = this.targetFile();
     const panel = vscode.window.createWebviewPanel(
       'reactPreview.panel',
@@ -595,6 +628,7 @@ function activate(context) {
     vscode.commands.registerCommand('reactPreview.designOff', () => controller.setDesignMode(false)),
     vscode.commands.registerCommand('reactPreview.insertItem', (node) => controller.insertAtCursor(node)),
     vscode.commands.registerCommand('reactPreview.addBootstrap', () => controller.addBootstrapToProject()),
+    vscode.commands.registerCommand('reactPreview.toggleHidden', (force) => controller.toggleHidden(force)),
     vscode.window.registerWebviewViewProvider('reactPreview.view', controller, {
       webviewOptions: { retainContextWhenHidden: true },
     }),
@@ -605,6 +639,7 @@ function activate(context) {
     vscode.commands.registerCommand('reactPreview.previewThisFile', async (uri) => {
       const target = uri || (vscode.window.activeTextEditor && vscode.window.activeTextEditor.document.uri);
       if (!target) return;
+      if (controller.hidden) await controller.toggleHidden(false);
       await controller.setTargetFile(target);
       await vscode.commands.executeCommand('reactPreview.view.focus');
     }),

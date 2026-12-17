@@ -78,7 +78,13 @@ Fonty z `url(...)` w lokalnym CSS (np. Bootstrap Icons) są wbudowywane w podgl�
 2. Kliknij ikonę React Preview na pasku bocznym.
 3. Wskaż plik ikoną **Wybierz plik do podglądu** (📄) na pasku widoku albo kliknij plik prawym przyciskiem w Eksploratorze i wybierz **Pokaż w React Preview**.
 
-Przyciski na pasku widoku: wybór pliku, odświeżenie, otwarcie podglądu w dużej karcie edytora i otwarcie pliku źródłowego.
+Przyciski na pasku widoku: wybór pliku, odświeżenie, otwarcie podglądu w dużej karcie edytora i otwarcie pliku źródłowego. W menu „…” jest też ukrywanie wtyczki (Ctrl+Alt+H).
+
+## Ukrywanie do zrzutów ekranu
+
+**Ctrl+Alt+H** (na Macu Cmd+Alt+H) lub komenda **React Preview: Ukryj/pokaż** chowa całą wtyczkę: ikonę na pasku aktywności, podgląd, przybornik, podglądy otwarte w edytorze i nakładki trybu projektowania. Ponowne **Ctrl+Alt+H** przywraca wszystko tak, jak było. Stan nie jest zapamiętywany, więc po przeładowaniu okna wtyczka jest znów widoczna. Skrót można zmienić w *Plik → Preferencje → Skróty klawiaturowe*.
+
+VS Code nie dostaje informacji o tym, że robisz zrzut ekranu, więc ukrywanie trzeba włączyć samemu przed zrzutem.
 
 ## Ustawienia
 

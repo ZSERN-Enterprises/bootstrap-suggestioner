@@ -50,13 +50,18 @@ exports.run = async function () {
     const doc = await vscode.workspace.openTextDocument(broken);
     const editor = await vscode.window.showTextDocument(doc);
     const original = doc.getText();
-    await editor.edit((e) => e.insert(new vscode.Position(0, 0), 'export const = ;\n'));
+    // WorkspaceEdit instead of editor.edit: not cancelled when focus moves to the preview view
+    const weBreak = new vscode.WorkspaceEdit();
+    weBreak.insert(doc.uri, new vscode.Position(0, 0), 'export const = ;\n');
+    await vscode.workspace.applyEdit(weBreak);
     await doc.save();
     await waitFor(() => controller.state.kind === 'error');
     check('save with syntax error -> error view', controller.state.kind === 'error' && /Card\.jsx:\d+/.test(controller.state.details), controller.state.details);
 
     // Fix and save -> auto refresh back to ok
-    await editor.edit((e) => e.replace(new vscode.Range(doc.positionAt(0), doc.positionAt(doc.getText().length)), original));
+    const weFix = new vscode.WorkspaceEdit();
+    weFix.replace(doc.uri, new vscode.Range(doc.positionAt(0), doc.positionAt(doc.getText().length)), original);
+    await vscode.workspace.applyEdit(weFix);
     await doc.save();
     await waitFor(() => controller.state.kind === 'ok');
     check('fix + save -> auto refresh', controller.state.kind === 'ok');
@@ -186,6 +191,34 @@ exports.run = async function () {
       await vscode.window.showTextDocument(appDoc);
       await vscode.commands.executeCommand('workbench.action.files.revert');
       await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
+    }
+
+    // ---- hide everything for screenshots (Ctrl+Alt+H) ----
+    {
+      const pkg = ext.packageJSON.contributes;
+      check('views hide with reactPreview.hidden + keybinding ctrl+alt+h',
+        pkg.views.reactPreview.every((v) => v.when === '!reactPreview.hidden') &&
+          pkg.keybindings.some((k) => k.command === 'reactPreview.toggleHidden' && k.key === 'ctrl+alt+h'));
+      await vscode.commands.executeCommand('reactPreview.view.focus');
+      await vscode.commands.executeCommand('reactPreview.designOn');
+      await vscode.commands.executeCommand('reactPreview.openInPanel');
+      const panelsBefore = controller.panels.size;
+      await vscode.commands.executeCommand('reactPreview.toggleHidden');
+      await sleep(500);
+      check('hide: panels closed, designer off, flag set',
+        controller.hidden === true && controller.panels.size === 0 && controller.designMode === false && panelsBefore >= 1,
+        `hidden=${controller.hidden} panels=${controller.panels.size} design=${controller.designMode}`);
+      // the view's when-clause is now false: VS Code must not show it
+      await vscode.commands.executeCommand('reactPreview.view.focus').then(() => {}, () => {});
+      await sleep(500);
+      check('hidden view is not shown when focused', !(controller.view && controller.view.visible), `visible=${controller.view && controller.view.visible}`);
+      await vscode.commands.executeCommand('reactPreview.toggleHidden');
+      await waitFor(() => controller.view && controller.view.visible && controller.panels.size === panelsBefore);
+      check('show again: view, panels and designer restored',
+        controller.hidden === false && controller.designMode === true && controller.panels.size === panelsBefore && controller.view && controller.view.visible,
+        `hidden=${controller.hidden} panels=${controller.panels.size} design=${controller.designMode} visible=${controller.view && controller.view.visible}`);
+      await vscode.commands.executeCommand('reactPreview.designOff');
+      for (const p of [...controller.panels]) p.dispose();
     }
 
     // restore settings

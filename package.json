@@ -29,12 +29,14 @@
         {
           "type": "webview",
           "id": "reactPreview.view",
-          "name": "Podgląd"
+          "name": "Podgląd",
+          "when": "!reactPreview.hidden"
         },
         {
           "id": "reactPreview.toolbox",
           "name": "Przybornik Bootstrap",
-          "icon": "media/icon.svg"
+          "icon": "media/icon.svg",
+          "when": "!reactPreview.hidden"
         }
       ]
     },
@@ -91,6 +93,12 @@
         "title": "Dodaj Bootstrap do projektu",
         "category": "React Preview",
         "icon": "$(add)"
+      },
+      {
+        "command": "reactPreview.toggleHidden",
+        "title": "Ukryj/pokaż React Preview (np. do zrzutów ekranu)",
+        "category": "React Preview",
+        "icon": "$(eye-closed)"
       }
     ],
     "menus": {
@@ -129,6 +137,11 @@
           "command": "reactPreview.addBootstrap",
           "when": "view == reactPreview.toolbox",
           "group": "navigation@1"
+        },
+        {
+          "command": "reactPreview.toggleHidden",
+          "when": "view == reactPreview.view",
+          "group": "z_hide@9"
         }
       ],
       "explorer/context": [
@@ -204,7 +217,14 @@
           "description": "Kolor tła podglądu (komponenty zwykle zakładają białe tło przeglądarki)."
         }
       }
-    }
+    },
+    "keybindings": [
+      {
+        "command": "reactPreview.toggleHidden",
+        "key": "ctrl+alt+h",
+        "mac": "cmd+alt+h"
+      }
+    ]
   },
   "scripts": {
     "package": "vsce package",
