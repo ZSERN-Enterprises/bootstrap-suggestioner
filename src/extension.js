@@ -6,7 +6,8 @@ const vscode = require('vscode');
 const { bundleComponent, describeError, parseSourceTag } = require('./bundler');
 const { previewHtml, messageHtml, escapeHtml } = require('./html');
 const toolbox = require('./toolbox');
-const { computeInsertion } = require('./inserter');
+const { computeInsertion, computeClassEdit } = require('./inserter');
+const bsclasses = require('./bsclasses');
 const bootstrap = require('./bootstrap');
 const { planImport } = require('./imports');
 
@@ -97,6 +98,15 @@ class PreviewController {
         webview.postMessage({ type: 'insert-result', ok: false, message });
         vscode.window.showWarningMessage(`React Preview-code: ${message}`);
       }
+    } else if (msg.type === 'classes') {
+      try {
+        const text = await this.classesFromDesigner(msg);
+        webview.postMessage({ type: 'classes-result', ok: true, message: text });
+      } catch (err) {
+        const message = (err && err.message) || String(err);
+        webview.postMessage({ type: 'classes-result', ok: false, message });
+        vscode.window.showWarningMessage(`React Preview-code: ${message}`);
+      }
     } else if (msg.type === 'reveal') {
       await this.revealSource(msg.src);
     }
@@ -137,6 +147,33 @@ class PreviewController {
     }
     const label = (toolbox.getItem(item) || {}).label || item;
     const message = `Wstawiono „${label}” ${POSITION_LABELS[edit.position]} elementem (${path.basename(loc.file)}:${loc.line}).`;
+    this.output.appendLine(message);
+    return message;
+  }
+
+  /** Adds / removes Bootstrap classes in the className of the element selected in the designer. */
+  async classesFromDesigner({ src, add, remove }) {
+    const list = (v) => (Array.isArray(v) ? v.filter((c) => typeof c === 'string') : []);
+    add = list(add);
+    remove = list(remove);
+    if (!add.length && !remove.length) throw new Error('Brak klas do zmiany.');
+    const loc = this.sourceLocation(src);
+    const uri = vscode.Uri.file(loc.file);
+    const doc = await vscode.workspace.openTextDocument(uri);
+    if (doc.isDirty) {
+      throw new Error(`Plik ${path.basename(loc.file)} ma niezapisane zmiany. Zapisz go (podgląd się odświeży) i spróbuj jeszcze raz.`);
+    }
+    const edit = computeClassEdit(doc.getText(), loc, { add, remove }, { fileName: loc.file });
+    if (doc.getText().slice(edit.start, edit.end) !== edit.text) {
+      const we = new vscode.WorkspaceEdit();
+      we.replace(uri, new vscode.Range(doc.positionAt(edit.start), doc.positionAt(edit.end)), edit.text);
+      if (!(await vscode.workspace.applyEdit(we))) throw new Error('VS Code odrzucił zmianę pliku.');
+      await doc.save(); // triggers the preview refresh
+    }
+    const parts = [];
+    if (add.length) parts.push('dodano ' + add.join(' '));
+    if (remove.length) parts.push('usunięto ' + remove.join(' '));
+    const message = `Klasy: ${parts.join(', ')} (${path.basename(loc.file)}:${loc.line}).`;
     this.output.appendLine(message);
     return message;
   }
@@ -382,6 +419,7 @@ class PreviewController {
                 // imports have no place on the design surface: they go to a file's import block
                 categories: toolbox.CATEGORIES.filter((c) => c.id !== 'imports'),
                 items: toolbox.ITEMS.filter((i) => i.jsx).map(({ id, category, label, js }) => ({ id, category, label, js: !!js })),
+                bootstrapClasses: bsclasses.designerCatalog(),
               }
             : undefined,
         });

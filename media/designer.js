@@ -74,16 +74,44 @@
     '.tag { position: fixed; z-index: 2147483646; pointer-events: none; display: none; padding: 2px 6px;' +
     '  font: 12px/1.4 var(--vscode-editor-font-family, Consolas, monospace);' +
     '  background: #0d6efd; color: #fff; border-radius: 3px; white-space: nowrap; box-shadow: 0 1px 3px rgba(0,0,0,.3); }' +
+    '.tabs { display: flex; gap: 2px; }' +
+    '.tab { flex: 1 1 0; padding: 3px 6px; border-radius: 3px 3px 0 0; background: transparent; border: 0; border-bottom: 2px solid transparent;' +
+    '  color: var(--vscode-descriptionForeground, inherit); }' +
+    '.tab:hover { background: var(--vscode-list-hoverBackground, rgba(128,128,128,.15)); }' +
+    '.tab.on { color: var(--vscode-foreground, inherit); border-bottom-color: var(--vscode-focusBorder, #007fd4); font-weight: 600; }' +
+    '.top .tabs { flex: none; }' +
+    '.top .tab { flex: none; }' +
+    '.selinfo { padding: 8px 10px 2px; }' +
+    '.selinfo code, .cname, .chip { font-family: var(--vscode-editor-font-family, Consolas, monospace); font-size: 12px; }' +
+    '.selinfo code { color: var(--vscode-textPreformat-foreground, inherit); }' +
+    '.selinfo .where { display: block; font-size: 11px; color: var(--vscode-descriptionForeground, inherit); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }' +
+    '.chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 10px 2px; }' +
+    '.chip { display: inline-flex; align-items: center; gap: 2px; padding: 0 2px 0 7px; border-radius: 10px; line-height: 20px;' +
+    '  color: var(--vscode-badge-foreground, #fff); background: var(--vscode-badge-background, #4d4d4d); }' +
+    '.chip.other { opacity: .75; }' +
+    '.chip button { padding: 0 5px; border: 0; border-radius: 8px; background: transparent; color: inherit; line-height: 18px; font-size: 13px; }' +
+    '.chip button:hover { background: rgba(255,255,255,.2); }' +
+    '.crow { display: flex; align-items: baseline; gap: 8px; padding: 3px 8px; margin: 0 6px; border-radius: 3px; cursor: pointer; border: 1px solid transparent; }' +
+    '.crow:hover { background: var(--vscode-list-hoverBackground, #2a2d2e); border-color: var(--vscode-focusBorder, #007fd4); }' +
+    '.cname { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }' +
+    '.cgroup { flex: none; font-size: 11px; color: var(--vscode-descriptionForeground, inherit); }' +
+    '.top .classes-list { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 6px; }' +
+    '.top .crow { margin: 0; border-color: var(--vscode-panel-border, rgba(128,128,128,.4)); }' +
+    '.top .cgroup { display: none; }' +
+    '.more { padding: 6px 10px; font-size: 12px; color: var(--vscode-descriptionForeground, inherit); }' +
+    '.sel { position: fixed; z-index: 2147483644; pointer-events: none; display: none; box-sizing: border-box; outline: 2px solid #0d6efd; outline-offset: 1px; }' +
     '</style>' +
     '<div class="palette" part="palette">' +
     '  <div class="head">' +
     '    <div class="title"><strong>Przybornik</strong><button type="button" class="toggle" title="Zwiń / rozwiń przybornik"></button></div>' +
+    '    <div class="tabs" role="tablist"><button type="button" class="tab" data-tab="elements" role="tab">Elementy</button>' +
+    '<button type="button" class="tab" data-tab="classes" role="tab" title="Klasy Bootstrapa zaznaczonego elementu">Klasy</button></div>' +
     '    <input type="search" placeholder="Szukaj elementu…" aria-label="Szukaj elementu" />' +
     '  </div>' +
     '  <div class="list"></div>' +
-    '  <div class="status">Przeciągnij element na podgląd. Kliknij element podglądu, aby przejść do jego kodu.</div>' +
+    '  <div class="status"></div>' +
     '</div>' +
-    '<div class="box"></div><div class="line"></div><div class="tag"></div>';
+    '<div class="sel"></div><div class="box"></div><div class="line"></div><div class="tag"></div>';
 
   var palette = root.querySelector('.palette');
   var list = root.querySelector('.list');
@@ -93,10 +121,234 @@
   var line = root.querySelector('.line');
   var tag = root.querySelector('.tag');
   var toggle = root.querySelector('.toggle');
+  var selBox = root.querySelector('.sel');
+  var tabs = root.querySelectorAll('.tab');
 
-  function render(filter) {
-    var f = (filter || '').toLowerCase();
+  // ---- state kept across re-renders of the preview (it is rebuilt after every save) ---------------
+  function getState() {
+    return (vscode.getState && vscode.getState()) || {};
+  }
+  function saveState(patch) {
+    if (vscode.setState) vscode.setState(Object.assign({}, getState(), patch));
+  }
+
+  // ---- Bootstrap classes of the selected element ---------------------------------------------------
+  // config.bootstrapClasses = { groups: [{ label, tags }], classes: [[name, groupIndex, familyIndex]] }, most used first
+  var CLS = config.bootstrapClasses || { groups: [], classes: [] };
+  var clsByName = {};
+  CLS.classes.forEach(function (c, i) { clsByName[c[0]] = { name: c[0], group: c[1], fam: c[2], rank: i }; });
+  var MAX_ROWS = 200;
+  var tab = getState().paletteTab === 'classes' ? 'classes' : 'elements';
+  var queries = { elements: '', classes: '' };
+  var selected = null;
+  var previewing = null;
+
+  // same as tagKey() in src/bsclasses.js
+  function tagKey(el) {
+    var t = el.tagName.toLowerCase();
+    if (t !== 'input') return t;
+    var ty = (el.getAttribute('type') || 'text').toLowerCase();
+    if (ty === 'button' || ty === 'submit' || ty === 'reset') return 'input:button';
+    if (ty === 'checkbox' || ty === 'radio') return 'input:check';
+    if (ty === 'range') return 'input:range';
+    return 'input:text';
+  }
+
+  function classesOf(el) {
+    return (el.getAttribute('class') || '').split(/\s+/).filter(Boolean);
+  }
+
+  /** Catalog classes that fit the element: by tag, or because it already uses a class of that group. */
+  function applicable(el) {
+    var t = tagKey(el);
+    var used = {};
+    classesOf(el).forEach(function (c) { if (clsByName[c]) used[clsByName[c].group] = 1; });
+    return CLS.classes.filter(function (c) {
+      var g = CLS.groups[c[1]];
+      return !g || !g.tags || g.tags.indexOf(t) >= 0 || used[c[1]];
+    });
+  }
+
+  /** Classes of the element that `name` replaces (same family: btn-primary / btn-danger, mt-2 / mt-4…). */
+  function conflicts(el, name) {
+    var e = clsByName[name];
+    if (!e || e.fam < 0) return [];
+    return classesOf(el).filter(function (c) { return c !== name && clsByName[c] && clsByName[c].fam === e.fam; });
+  }
+
+  function previewClass(name, removing) {
+    if (!selected) return;
+    endPreview();
+    previewing = { el: selected, original: selected.getAttribute('class') };
+    if (removing) {
+      selected.classList.remove(name);
+    } else {
+      conflicts(selected, name).forEach(function (c) { selected.classList.remove(c); });
+      selected.classList.add(name);
+    }
+    placeSelection();
+  }
+
+  function endPreview() {
+    if (!previewing) return;
+    if (previewing.original === null) previewing.el.removeAttribute('class');
+    else previewing.el.setAttribute('class', previewing.original);
+    previewing = null;
+    placeSelection();
+  }
+
+  function changeClasses(add, remove) {
+    if (!selected) return;
+    endPreview();
+    remove.forEach(function (c) { selected.classList.remove(c); });
+    add.forEach(function (c) { selected.classList.add(c); });
+    var parts = [];
+    if (add.length) parts.push('+' + add.join(' +'));
+    if (remove.length) parts.push('−' + remove.join(' −'));
+    setStatus('Zmieniam klasy: ' + parts.join(' ') + '…');
+    vscode.postMessage({ type: 'classes', src: selected.getAttribute(SRC_ATTR), add: add, remove: remove });
+    render();
+    placeSelection();
+  }
+
+  function select(el) {
+    endPreview();
+    selected = el;
+    saveState({ selectedSrc: el ? el.getAttribute(SRC_ATTR) : null });
+    placeSelection();
+    if (tab === 'classes') render();
+  }
+
+  function placeSelection() {
+    if (!selected || !document.documentElement.contains(selected)) {
+      selBox.style.display = 'none';
+      return;
+    }
+    var r = selected.getBoundingClientRect();
+    Object.assign(selBox.style, { display: 'block', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+  }
+  window.addEventListener('scroll', placeSelection, true);
+
+  function mk(tagName, className, text) {
+    var e = document.createElement(tagName);
+    if (className) e.className = className;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  function renderClasses(filter) {
+    if (!CLS.classes.length) {
+      list.appendChild(mk('div', 'empty', 'Brak katalogu klas Bootstrapa.'));
+      return;
+    }
+    if (!selected) {
+      list.appendChild(mk('div', 'empty', 'Kliknij element w podglądzie, aby zobaczyć i zmienić jego klasy Bootstrapa.'));
+      return;
+    }
+    var info = mk('div', 'selinfo');
+    info.appendChild(mk('code', '', describe(selected)));
+    info.appendChild(mk('span', 'where', selected.getAttribute(SRC_ATTR) || ''));
+    list.appendChild(info);
+
+    var current = classesOf(selected);
+    list.appendChild(mk('div', 'cat', 'Obecne klasy'));
+    var chips = mk('div', 'chips');
+    if (!current.length) chips.appendChild(mk('span', 'more', 'brak'));
+    current.forEach(function (c) {
+      var chip = mk('span', 'chip' + (clsByName[c] ? '' : ' other'));
+      chip.title = clsByName[c] ? CLS.groups[clsByName[c].group].label : 'Klasa spoza Bootstrapa';
+      chip.appendChild(mk('span', '', c));
+      var x = mk('button', '', '×');
+      x.type = 'button';
+      x.title = 'Usuń klasę „' + c + '” (najedź, aby zobaczyć efekt)';
+      x.dataset.remove = c;
+      chip.appendChild(x);
+      chips.appendChild(chip);
+    });
+    list.appendChild(chips);
+
+    var f = (filter || '').trim().toLowerCase();
+    var cands = applicable(selected).filter(function (c) {
+      if (current.indexOf(c[0]) >= 0) return false;
+      if (!f) return true;
+      return c[0].indexOf(f) >= 0 || (CLS.groups[c[1]] && CLS.groups[c[1]].label.toLowerCase().indexOf(f) >= 0);
+    });
+    if (f) {
+      // names starting with the query first, then the rest; each part keeps the most-used-first order
+      cands = cands.filter(function (c) { return c[0].indexOf(f) === 0; })
+        .concat(cands.filter(function (c) { return c[0].indexOf(f) !== 0; }));
+    }
+    list.appendChild(mk('div', 'cat', 'Pasujące klasy (' + cands.length + ')'));
+    if (!cands.length) {
+      list.appendChild(mk('div', 'empty', f ? 'Brak klas pasujących do „' + filter + '”.' : 'Brak klas do dodania.'));
+      return;
+    }
+    var wrap = mk('div', 'classes-list');
+    cands.slice(0, MAX_ROWS).forEach(function (c) {
+      var row = mk('div', 'crow');
+      row.dataset.cls = c[0];
+      var repl = conflicts(selected, c[0]);
+      row.title = 'Najedź: podgląd na elemencie. Kliknij: dodaj do className' + (repl.length ? ' (zastąpi: ' + repl.join(' ') + ')' : '') + '.';
+      row.appendChild(mk('span', 'cname', c[0]));
+      var g = CLS.groups[c[1]];
+      // utilities fit any element, so only component classes get a group label
+      if (g && g.tags) row.appendChild(mk('span', 'cgroup', g.label));
+      wrap.appendChild(row);
+    });
+    list.appendChild(wrap);
+    if (cands.length > MAX_ROWS) {
+      list.appendChild(mk('div', 'more', '…i ' + (cands.length - MAX_ROWS) + ' więcej. Wpisz fragment nazwy, aby zawęzić listę.'));
+    }
+  }
+
+  list.addEventListener('mouseover', function (e) {
+    var t = e.target.closest && e.target.closest('[data-cls],[data-remove]');
+    if (!t) return;
+    if (t.dataset.cls) previewClass(t.dataset.cls, false);
+    else previewClass(t.dataset.remove, true);
+  });
+  list.addEventListener('mouseout', function (e) {
+    var t = e.target.closest && e.target.closest('[data-cls],[data-remove]');
+    if (t && !(e.relatedTarget && t.contains(e.relatedTarget))) endPreview();
+  });
+  list.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-cls],[data-remove]');
+    if (!t || !selected) return;
+    if (t.dataset.cls) changeClasses([t.dataset.cls], conflicts(selected, t.dataset.cls));
+    else changeClasses([], [t.dataset.remove]);
+  });
+
+  var HINTS = {
+    elements: 'Przeciągnij element na podgląd. Kliknij element podglądu, aby przejść do jego kodu i zmienić klasy.',
+    classes: 'Najedź na klasę, aby zobaczyć efekt. Kliknij, aby dodać ją do className (zastępuje klasę tego samego rodzaju).',
+  };
+
+  function setTab(name) {
+    queries[tab] = search.value;
+    tab = name;
+    saveState({ paletteTab: tab });
+    search.value = queries[tab] || '';
+    search.placeholder = tab === 'classes' ? 'Szukaj klasy (np. btn, mt-, shadow)…' : 'Szukaj elementu…';
+    search.setAttribute('aria-label', search.placeholder);
+    Array.prototype.forEach.call(tabs, function (b) {
+      b.className = 'tab' + (b.dataset.tab === tab ? ' on' : '');
+      b.setAttribute('aria-selected', b.dataset.tab === tab ? 'true' : 'false');
+    });
+    if (status.className.indexOf('error') < 0) status.textContent = HINTS[tab];
+    render();
+  }
+  Array.prototype.forEach.call(tabs, function (b) {
+    b.addEventListener('click', function () { setTab(b.dataset.tab); });
+  });
+
+  function render() {
     list.innerHTML = '';
+    if (tab === 'classes') renderClasses(search.value);
+    else renderElements(search.value);
+  }
+
+  function renderElements(filter) {
+    var f = (filter || '').toLowerCase();
     config.categories.forEach(function (cat) {
       var items = config.items.filter(function (i) {
         return i.category === cat.id && (!f || i.label.toLowerCase().indexOf(f) >= 0 || i.id.indexOf(f) >= 0);
@@ -135,8 +387,19 @@
       list.appendChild(none);
     }
   }
-  render('');
-  search.addEventListener('input', function () { render(search.value); });
+  setTab(tab);
+  search.addEventListener('input', function () { render(); });
+
+  // after a save the preview is rebuilt: select the same JSX element again once React has rendered it
+  (function restoreSelection(tries) {
+    var src = getState().selectedSrc;
+    if (!src) return;
+    var found = null;
+    var all = document.querySelectorAll('[' + SRC_ATTR + ']');
+    for (var i = 0; i < all.length; i++) if (all[i].getAttribute(SRC_ATTR) === src) { found = all[i]; break; }
+    if (found) select(found);
+    else if (tries > 0) setTimeout(function () { restoreSelection(tries - 1); }, 100);
+  })(30);
 
   // ---- layout: side column when wide, top strip when narrow (sidebar) -------------------------------
   // in the narrow (top) layout the toolbox can be collapsed to one line; the choice survives re-renders
@@ -164,7 +427,7 @@
     // the page background must reach the bottom of the view, without a scrollbar caused by the padding above
     document.body.style.minHeight = side ? '100vh' : 'calc(100vh - ' + palette.offsetHeight + 'px)';
   }
-  window.addEventListener('resize', layout);
+  window.addEventListener('resize', function () { layout(); placeSelection(); });
   layout();
   if (window.ResizeObserver) new ResizeObserver(layout).observe(palette);
 
@@ -290,14 +553,16 @@
     e.preventDefault();
     e.stopPropagation();
     if (!el) return;
+    select(el);
+    if (CLS.classes.length && tab !== 'classes') setTab('classes');
     vscode.postMessage({ type: 'reveal', src: el.getAttribute(SRC_ATTR) });
   }, true);
   document.addEventListener('submit', function (e) { e.preventDefault(); }, true);
 
   window.addEventListener('message', function (e) {
     var m = e.data || {};
-    if (m.type === 'insert-result') setStatus(m.ok ? m.message : 'Błąd: ' + m.message, !m.ok);
+    if (m.type === 'insert-result' || m.type === 'classes-result') setStatus(m.ok ? m.message : 'Błąd: ' + m.message, !m.ok);
   });
 
-  window.__rpDesigner = { positionFor: positionFor, targetAt: targetAt };
+  window.__rpDesigner = { positionFor: positionFor, targetAt: targetAt, select: select, setTab: setTab, applicable: applicable };
 })();

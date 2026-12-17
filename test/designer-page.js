@@ -8,6 +8,7 @@ const path = require('path');
 const { bundleComponent } = require('../src/bundler');
 const { previewHtml, messageHtml } = require('../src/html');
 const toolbox = require('../src/toolbox');
+const bsclasses = require('../src/bsclasses');
 
 // Trimmed copy of the stylesheet VS Code injects into webviews, with Dark Modern colours.
 const VSCODE_DARK = `<style id="_defaultStyles">
@@ -42,10 +43,10 @@ function asVsCode(html) {
     file: 'src/App.jsx',
     extraImports: ['bootstrap/dist/css/bootstrap.min.css'],
   });
-  const designer = { categories: toolbox.CATEGORIES.filter((c) => c.id !== 'imports'), items: toolbox.ITEMS.filter((i) => i.jsx).map(({ id, category, label, js }) => ({ id, category, label, js: !!js })) };
+  const designer = { categories: toolbox.CATEGORIES.filter((c) => c.id !== 'imports'), items: toolbox.ITEMS.filter((i) => i.jsx).map(({ id, category, label, js }) => ({ id, category, label, js: !!js })), bootstrapClasses: bsclasses.designerCatalog() };
   let html = previewHtml({ js: r.js, css: r.css, scripts: r.scripts, cspSource: "'self'", designer });
   const nonce = /nonce="([^"]+)"/.exec(html)[1];
-  html = html.replace('</head>', `<script nonce="${nonce}">window.__posted=[];window.acquireVsCodeApi=()=>({postMessage:(m)=>window.__posted.push(m)});</script></head>`);
+  html = html.replace('</head>', `<script nonce="${nonce}">window.__posted=[];window.acquireVsCodeApi=()=>({postMessage:(m)=>window.__posted.push(m),getState:()=>window.__state,setState:(v)=>{window.__state=v}});</script></head>`);
   const out = path.join(__dirname, 'out');
   fs.mkdirSync(out, { recursive: true });
   fs.writeFileSync(path.join(out, 'designer.html'), html);

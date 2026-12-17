@@ -114,6 +114,14 @@ exports.run = async function () {
     check('click reveals source line', ed && ed.document.uri.fsPath.toLowerCase() === appPath.toLowerCase() && ed.selection.active.line === 8 && ed.selection.active.character === 6,
       ed && `${ed.document.uri.fsPath}:${ed.selection.active.line}:${ed.selection.active.character}`);
 
+    // "Klasy" panel: the catalog reaches the webview, a class change is written into className
+    check('designer gets the Bootstrap class catalog', controller.view.webview.html.includes('"bootstrapClasses"') && controller.view.webview.html.includes('"btn-primary"'));
+    await controller.onMessage({ type: 'classes', src: 'src/App.jsx:9:7', add: ['text-center'], remove: [] }, fakeWebview);
+    const appClasses = fs.readFileSync(appPath, 'utf8');
+    check('designer class change writes className', posted[2] && posted[2].ok && appClasses.includes('<h1 className="app-title text-center">'), JSON.stringify(posted[2]));
+    await waitFor(() => controller.state.kind === 'ok' && controller.view.webview.html.includes('app-title text-center'));
+    check('preview refreshes with the new class', controller.view.webview.html.includes('app-title text-center'));
+
     // drag from the toolbox tree into the editor -> DocumentDropEditProvider
     const { toolboxDropProvider, TOOLBOX_MIME } = ext.exports;
     const dt = new vscode.DataTransfer();
