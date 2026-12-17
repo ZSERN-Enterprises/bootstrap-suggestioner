@@ -6,6 +6,7 @@
  * `js: true` marks elements that need Bootstrap's JavaScript (bootstrap.bundle.js) to be interactive.
  */
 const CATEGORIES = [
+  { id: 'imports', label: 'Importy', icon: 'references' },
   { id: 'layout', label: 'Układ', icon: 'layout' },
   { id: 'text', label: 'Tekst', icon: 'symbol-text' },
   { id: 'buttons', label: 'Przyciski', icon: 'debug-stop' },
@@ -15,6 +16,17 @@ const CATEGORIES = [
 ];
 
 const ITEMS = [
+  // ---- Importy: `import` goes to the file's import block, not to the drop position
+  { id: 'import-css', category: 'imports', label: 'Bootstrap CSS', import: { spec: 'bootstrap/dist/css/bootstrap.css' } },
+  { id: 'import-css-min', category: 'imports', label: 'Bootstrap CSS (zminifikowany)', import: { spec: 'bootstrap/dist/css/bootstrap.min.css' } },
+  { id: 'import-js', category: 'imports', label: 'Bootstrap JS (bundle z Popperem)', import: { spec: 'bootstrap/dist/js/bootstrap.bundle.js' } },
+  { id: 'import-js-min', category: 'imports', label: 'Bootstrap JS (zminifikowany)', import: { spec: 'bootstrap/dist/js/bootstrap.bundle.min.js' } },
+  { id: 'import-js-object', category: 'imports', label: 'Bootstrap JS jako obiekt (Modal, Tooltip…)', import: { spec: 'bootstrap', clause: '* as bootstrap' } },
+  { id: 'import-grid', category: 'imports', label: 'Tylko siatka (grid)', import: { spec: 'bootstrap/dist/css/bootstrap-grid.css' } },
+  { id: 'import-reboot', category: 'imports', label: 'Tylko reboot (reset stylów)', import: { spec: 'bootstrap/dist/css/bootstrap-reboot.css' } },
+  { id: 'import-utilities', category: 'imports', label: 'Tylko klasy pomocnicze (utilities)', import: { spec: 'bootstrap/dist/css/bootstrap-utilities.css' } },
+  { id: 'import-icons', category: 'imports', label: 'Bootstrap Icons', import: { spec: 'bootstrap-icons/font/bootstrap-icons.css' } },
+
   // ---- Układ
   {
     id: 'container',
@@ -341,10 +353,21 @@ function getItem(id) {
   return ITEMS.find((i) => i.id === id);
 }
 
-/** JSX of an item with a fresh unique id suffix. */
+/** Text shown for an item: its JSX, or the import statement for import items. */
+function itemPreviewText(item) {
+  if (item.import) {
+    const { spec, clause } = item.import;
+    return clause ? `import ${clause} from "${spec}";` : `import "${spec}";`;
+  }
+  return item.jsx.replace(/\$ID/g, '1');
+}
+
+const isImportItem = (item) => !!(item && item.import);
+
+/** JSX of an item with a fresh unique id suffix (undefined for import items). */
 function itemJsx(id) {
   const item = getItem(id);
-  if (!item) return undefined;
+  if (!item || !item.jsx) return undefined;
   const suffix = Math.random().toString(36).slice(2, 6);
   return item.jsx.replace(/\$ID/g, suffix);
 }
@@ -357,4 +380,4 @@ function indentSnippet(jsx, indent) {
     .join('\n');
 }
 
-module.exports = { CATEGORIES, ITEMS, getItem, itemJsx, indentSnippet };
+module.exports = { CATEGORIES, ITEMS, getItem, itemJsx, indentSnippet, itemPreviewText, isImportItem };

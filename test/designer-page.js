@@ -13,7 +13,7 @@ const toolbox = require('../src/toolbox');
     file: 'src/App.jsx',
     extraImports: ['bootstrap/dist/css/bootstrap.min.css'],
   });
-  const designer = { categories: toolbox.CATEGORIES, items: toolbox.ITEMS.map(({ id, category, label, js }) => ({ id, category, label, js: !!js })) };
+  const designer = { categories: toolbox.CATEGORIES.filter((c) => c.id !== 'imports'), items: toolbox.ITEMS.filter((i) => i.jsx).map(({ id, category, label, js }) => ({ id, category, label, js: !!js })) };
   let html = previewHtml({ js: r.js, css: r.css, scripts: r.scripts, cspSource: "'self'", designer });
   const nonce = /nonce="([^"]+)"/.exec(html)[1];
   html = html.replace('</head>', `<script nonce="${nonce}">window.__posted=[];window.acquireVsCodeApi=()=>({postMessage:(m)=>window.__posted.push(m)});</script></head>`);

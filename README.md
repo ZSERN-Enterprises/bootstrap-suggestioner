@@ -12,7 +12,7 @@ Wtyczka VS Code, która dodaje ikonę **React Preview** do paska bocznego (Activ
 
 ## Przybornik Bootstrap: przeciąganie elementów jak w WPF
 
-W pasku bocznym, pod podglądem, jest widok **Przybornik Bootstrap** z gotowymi elementami Bootstrap 5 w JSX (36 sztuk w kategoriach: układ, tekst, przyciski, formularze, komponenty, nawigacja). Elementy oznaczone **JS** (dropdown, akordeon, navbar, alert z zamknięciem) potrzebują `bootstrap.bundle.js`, żeby były interaktywne.
+W pasku bocznym, pod podglądem, jest widok **Przybornik Bootstrap** z gotowymi elementami Bootstrap 5 w JSX (36 sztuk w kategoriach: układ, tekst, przyciski, formularze, komponenty, nawigacja) i 9 gotowymi importami (patrz niżej). Elementy oznaczone **JS** (dropdown, akordeon, navbar, alert z zamknięciem) potrzebują `bootstrap.bundle.js`, żeby były interaktywne.
 
 Elementy można wstawiać na trzy sposoby:
 
@@ -26,11 +26,29 @@ Elementy można wstawiać na trzy sposoby:
    **Kliknięcie** elementu w trybie projektowania otwiera jego kod. Aby znowu klikać przyciski w podglądzie, wyłącz tryb projektowania (▶).
 3. **Wstaw w miejscu kursora.** Użyj przycisku przy elemencie przybornika albo menu kontekstowego.
 
+### Importy (ścieżki do Bootstrapa)
+
+Kategoria **Importy** w przyborniku zawiera gotowe instrukcje `import`:
+
+| Element | Wstawia |
+|---|---|
+| Bootstrap CSS | `import "bootstrap/dist/css/bootstrap.css";` |
+| Bootstrap CSS (zminifikowany) | `import "bootstrap/dist/css/bootstrap.min.css";` |
+| Bootstrap JS (bundle z Popperem) | `import "bootstrap/dist/js/bootstrap.bundle.js";` |
+| Bootstrap JS (zminifikowany) | `import "bootstrap/dist/js/bootstrap.bundle.min.js";` |
+| Bootstrap JS jako obiekt | `import * as bootstrap from "bootstrap";` |
+| Tylko siatka / reboot / klasy pomocnicze | `bootstrap/dist/css/bootstrap-grid.css`, `-reboot.css`, `-utilities.css` |
+| Bootstrap Icons | `import "bootstrap-icons/font/bootstrap-icons.css";` |
+
+- Import przeciągnięty do pliku (albo wstawiony przyciskiem) trafia **na górę pliku, za ostatni import**, niezależnie od miejsca upuszczenia. Duplikaty są pomijane, a cudzysłowy, średniki i końce linii dopasowują się do pliku.
+- **Pakiet npm jest w projekcie:** ścieżka zostaje dokładnie taka, jak w tabeli.
+- **Pakietu nie ma:** wtyczka kopiuje ten sam plik z wbudowanej paczki do `src/assets/bootstrap/` (lub `src/assets/bootstrap-icons/` z fontami) i wstawia ścieżkę względną, np. `import "./assets/bootstrap/css/bootstrap.css";`. Projekt buduje się wtedy bez `npm install` i bez internetu.
+
 Jeśli plik ma niezapisane zmiany, projektant poprosi o zapisanie go, bo pozycje elementów pochodzą z ostatniej zbudowanej wersji.
 
 ## Wbudowany Bootstrap: wszystko ostylowane
 
-Wtyczka ma w sobie **Bootstrap 5.3.9** (CSS i JS, licencja MIT, działa offline).
+Wtyczka ma w sobie **Bootstrap 5.3.9** (CSS w wersjach: pełny, zminifikowany, grid, reboot, utilities; JS bundle) oraz **Bootstrap Icons 1.13.2** z fontami. Wszystko na licencji MIT i działa offline.
 
 - **Gdy projekt nie ładuje Bootstrapa**, podgląd dołącza wbudowany, więc elementy z przybornika od razu wyglądają jak trzeba. Opis widoku pokazuje wtedy **„· Bootstrap z wtyczki”**, a wtyczka proponuje dodanie Bootstrapa do projektu. Możesz to wyłączyć ustawieniem `reactPreview.bundledBootstrap`.
 - **Dodaj Bootstrap do projektu** (przycisk ➕ na pasku przybornika lub paleta komend) sprawia, że ostylowana jest też prawdziwa aplikacja:
@@ -86,6 +104,7 @@ Przyciski na pasku widoku: wybór pliku, odświeżenie, otwarcie podglądu w du�
 npm install
 npm test                      # bundler + wstawianie JSX + lokalny i wbudowany Bootstrap
 npm run test:inserter         # tylko wstawianie JSX z przybornika
+npm run test:imports          # importy Bootstrapa (npm / lokalna kopia)
 npm run test:local-bootstrap  # lokalnie pobrany Bootstrap (bez npm, bez sieci)
 npm run test:integration      # test w prawdziwym VS Code
 npm run package    # tworzy react-file-preview-<wersja>.vsix

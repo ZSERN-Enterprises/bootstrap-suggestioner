@@ -8,6 +8,7 @@ const { previewHtml, messageHtml, escapeHtml } = require('./html');
 const toolbox = require('./toolbox');
 const { computeInsertion } = require('./inserter');
 const bootstrap = require('./bootstrap');
+const { planImport } = require('./imports');
 
 const CONFIG = 'reactPreview';
 const SOURCE_GLOB = '**/*.{jsx,tsx,js,ts}';
@@ -201,6 +202,14 @@ class PreviewController {
       vscode.window.showInformationMessage('Otwórz plik JSX i ustaw kursor, albo przeciągnij element do edytora lub na podgląd.');
       return;
     }
+    const item = toolbox.getItem(id);
+    if (toolbox.isImportItem(item)) {
+      const { edit, plan, root } = buildImportEdit(editor.document, item);
+      if (!plan.already) await vscode.workspace.applyEdit(edit);
+      const msg = describeImportPlan(plan, root);
+      (plan.unresolved ? vscode.window.showWarningMessage : vscode.window.showInformationMessage)(msg);
+      return plan;
+    }
     const jsx = toolbox.itemJsx(id);
     if (!jsx) return;
     const pos = editor.selection.active;
@@ -337,8 +346,9 @@ class PreviewController {
           background: vscode.workspace.getConfiguration(CONFIG).get('background'),
           designer: this.designMode
             ? {
-                categories: toolbox.CATEGORIES,
-                items: toolbox.ITEMS.map(({ id, category, label, js }) => ({ id, category, label, js: !!js })),
+                // imports have no place on the design surface: they go to a file's import block
+                categories: toolbox.CATEGORIES.filter((c) => c.id !== 'imports'),
+                items: toolbox.ITEMS.filter((i) => i.jsx).map(({ id, category, label, js }) => ({ id, category, label, js: !!js })),
               }
             : undefined,
         });
@@ -464,6 +474,34 @@ class PreviewController {
   }
 }
 
+/**
+ * WorkspaceEdit that adds the import of a toolbox import item to `document`'s import block, creating the
+ * bundled copy of the file in the project first when the npm package is not installed (offline).
+ */
+function buildImportEdit(document, item) {
+  const fileName = document.uri.fsPath;
+  const folder = vscode.workspace.getWorkspaceFolder(document.uri);
+  const root = findProjectRoot(fileName, folder ? folder.uri.fsPath : path.parse(fileName).root);
+  const plan = planImport({ text: document.getText(), fileName, root, spec: item.import.spec, clause: item.import.clause });
+  const edit = new vscode.WorkspaceEdit();
+  if (!plan.already) {
+    for (const c of plan.copies) {
+      edit.createFile(vscode.Uri.file(c.to), { ignoreIfExists: true, contents: fs.readFileSync(c.from) });
+    }
+    edit.insert(document.uri, document.positionAt(plan.insert.offset), plan.insert.text);
+  }
+  return { edit, plan, root };
+}
+
+function describeImportPlan(plan, root) {
+  if (plan.already) return `Import „${plan.spec}” już jest w tym pliku.`;
+  if (plan.local) {
+    return `Pakietu npm nie ma w projekcie, więc dodano lokalną kopię (offline) i import „${plan.spec}”.`;
+  }
+  if (plan.unresolved) return `Dodano import „${plan.spec}”, ale nie znaleziono go w projekcie (${path.basename(root)}).`;
+  return `Dodano ${plan.statement}`;
+}
+
 /** Toolbox tree: categories -> Bootstrap items. Items can be dragged into a JSX editor or onto the preview. */
 class ToolboxProvider {
   getChildren(node) {
@@ -481,13 +519,18 @@ class ToolboxProvider {
     }
     const t = new vscode.TreeItem(node.label, vscode.TreeItemCollapsibleState.None);
     t.id = `item:${node.id}`;
-    t.iconPath = new vscode.ThemeIcon('symbol-snippet');
-    t.description = node.js ? 'JS' : undefined;
+    const isImport = toolbox.isImportItem(node);
+    t.iconPath = new vscode.ThemeIcon(isImport ? 'package' : 'symbol-snippet');
+    t.description = isImport ? node.import.spec : node.js ? 'JS' : undefined;
     t.contextValue = 'toolboxItem';
     const md = new vscode.MarkdownString();
     md.appendMarkdown(`**${node.label}**${node.js ? ' · wymaga JavaScriptu Bootstrapa' : ''}\n\n`);
-    md.appendMarkdown('Przeciągnij do pliku JSX albo na podgląd w trybie projektowania.\n');
-    md.appendCodeblock(node.jsx.replace(/\$ID/g, '1'), 'jsx');
+    md.appendMarkdown(
+      isImport
+        ? 'Przeciągnij do pliku JS/JSX: import trafi na górę pliku, do pozostałych importów. Jeśli pakietu npm nie ma w projekcie, wtyczka doda lokalną kopię (offline) i ścieżkę względną.\n'
+        : 'Przeciągnij do pliku JSX albo na podgląd w trybie projektowania.\n',
+    );
+    md.appendCodeblock(toolbox.itemPreviewText(node), isImport ? 'js' : 'jsx');
     t.tooltip = md;
     return t;
   }
@@ -504,7 +547,7 @@ class ToolboxDragController {
     if (!node) return;
     dataTransfer.set(TOOLBOX_MIME, new vscode.DataTransferItem(node.id));
     // fallback for drop targets without our provider (plain text editors, other fields)
-    dataTransfer.set('text/plain', new vscode.DataTransferItem(toolbox.itemJsx(node.id)));
+    dataTransfer.set('text/plain', new vscode.DataTransferItem(toolbox.itemJsx(node.id) || toolbox.itemPreviewText(node)));
   }
 }
 
@@ -515,6 +558,14 @@ const toolboxDropProvider = {
     if (!entry) return undefined;
     const raw = await entry.asString();
     const id = raw.trim().replace(/^item:/, '');
+    const item = toolbox.getItem(id);
+    if (toolbox.isImportItem(item)) {
+      const { edit, plan } = buildImportEdit(document, item);
+      const drop = new vscode.DocumentDropEdit('');
+      drop.title = plan.already ? `Import „${plan.spec}” już jest` : `Dodaj import: ${plan.spec}`;
+      drop.additionalEdit = edit;
+      return drop;
+    }
     const jsx = toolbox.itemJsx(id);
     if (!jsx) return undefined;
     const indent = /^[ \t]*/.exec(document.lineAt(position.line).text)[0];

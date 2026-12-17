@@ -84,7 +84,7 @@ n++;
 console.log('OK  zła pozycja -> czytelny błąd');
 
 // every toolbox item is valid JSX on its own and inside a container
-for (const item of ITEMS) {
+for (const item of ITEMS.filter((i) => i.jsx)) {
   const jsx = itemJsx(item.id);
   assert.ok(!jsx.includes('$ID'), item.id);
   esbuild.transformSync(`const x = (\n${jsx}\n);`, { loader: 'jsx' });
@@ -92,6 +92,6 @@ for (const item of ITEMS) {
   esbuild.transformSync(applyInsertion(SRC, edit), { loader: 'jsx' });
 }
 n++;
-console.log(`OK  wszystkie ${ITEMS.length} elementy przybornika to poprawny JSX`);
+console.log(`OK  wszystkie ${ITEMS.filter((i) => i.jsx).length} elementy przybornika to poprawny JSX`);
 
 console.log(`\nWszystkie testy wstawiania przeszły (${n}).`);

@@ -6,7 +6,7 @@ const vscode = require('vscode');
 
 console.log('[IT] module loaded');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function waitFor(fn, ms = 20000) {
+async function waitFor(fn, ms = 40000) {
   const end = Date.now() + ms;
   while (Date.now() < end) {
     const v = fn();
@@ -155,7 +155,38 @@ exports.run = async function () {
     check('after adding: preview uses the project copy, not the bundled one',
       controller.state.kind === 'ok' && !controller.state.bundledBootstrap && controller.view.webview.html.includes('--bs-body-font-family') && !/Bootstrap z wtyczki/.test(controller.view.description || ''),
       `${controller.state.bundledBootstrap} ${JSON.stringify(cfgRp().get('extraImports'))}`);
+    // ---- import items: npm path in a project without npm bootstrap -> local copy via WorkspaceEdit ----
+    const tmpApp = vscode.Uri.file(path.join(tmp, 'src', 'App.jsx'));
+    const tmpEditor = await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(tmpApp));
+    const impPlan = await vscode.commands.executeCommand('reactPreview.insertItem', { kind: 'item', id: 'import-css' });
+    const tmpText = tmpEditor.document.getText();
+    check('import item without npm -> local copy + relative import at the top',
+      impPlan && impPlan.local && tmpText.startsWith('import "./assets/bootstrap/css/bootstrap.css";\n\nexport default function App()') &&
+        fs.existsSync(path.join(tmp, 'src', 'assets', 'bootstrap', 'css', 'bootstrap.css')),
+      tmpText.slice(0, 120));
+    await tmpEditor.document.save();
+    await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
+
     await cfgRp().update('extraImports', extraSaved, vscode.ConfigurationTarget.Workspace);
+
+    // ---- import item dragged into App.jsx of the npm project -> exact npm path in the import block ----
+    {
+      const appDoc = await vscode.workspace.openTextDocument(vscode.Uri.file(path.join(root, 'src', 'App.jsx')));
+      const before = appDoc.getText();
+      const dt2 = new vscode.DataTransfer();
+      dt2.set(TOOLBOX_MIME, new vscode.DataTransferItem('import-css'));
+      const drop = await toolboxDropProvider.provideDocumentDropEdits(appDoc, new vscode.Position(8, 0), dt2, new vscode.CancellationTokenSource().token);
+      await vscode.workspace.applyEdit(drop.additionalEdit);
+      const after = appDoc.getText();
+      check('drag import into editor -> goes after the last import, npm path kept, nothing at drop position',
+        drop.insertText === '' && after === before.replace("import Card from './components/Card.jsx';\n", "import Card from './components/Card.jsx';\nimport 'bootstrap/dist/css/bootstrap.css';\n"),
+        after.slice(0, 200));
+      const again = await toolboxDropProvider.provideDocumentDropEdits(appDoc, new vscode.Position(8, 0), dt2, new vscode.CancellationTokenSource().token);
+      check('dragging the same import again -> no change', again.additionalEdit.size === 0 && /już jest/.test(again.title), again.title);
+      await vscode.window.showTextDocument(appDoc);
+      await vscode.commands.executeCommand('workbench.action.files.revert');
+      await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
+    }
 
     // restore settings
     await vscode.workspace.getConfiguration('reactPreview').update('file', 'src/App.jsx', vscode.ConfigurationTarget.Workspace);

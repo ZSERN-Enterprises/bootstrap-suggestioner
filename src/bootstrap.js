@@ -23,8 +23,9 @@ function vendor() {
   return vendorCache;
 }
 
+/** Any part of Bootstrap CSS (full, grid, reboot, utilities) is loaded by the project. */
 function hasBootstrapCss(css) {
-  return /Bootstrap\s+v\d|--bs-body-font-family/.test(css || '');
+  return /Bootstrap(\s+(Grid|Reboot|Utilities))?\s+v\d|--bs-body-font-family|\.col-md-6\s*\{/.test(css || '');
 }
 
 function hasBootstrapJs(js, scripts = []) {
@@ -114,11 +115,7 @@ function planAddBootstrap(root, fallbackFile) {
     imports = [relImport(entryFile, cssTarget), relImport(entryFile, jsTarget)];
   }
 
-  // follow the file's quote style (whichever quote is used more)
-  const singles = (entryText.match(/'/g) || []).length;
-  const doubles = (entryText.match(/"/g) || []).length;
-  const quote = singles >= doubles ? "'" : '"';
-  const semi = /;\s*$/m.test(entryText) || !entryText.trim() ? ';' : '';
+  const { quote, semi } = require('./imports').codeStyle(entryText);
   const header = imports.map((i) => `import ${quote}${i}${quote}${semi}`).join(eol) + eol;
 
   // after a leading "use client"/"use strict" directive, otherwise at the very top
