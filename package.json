@@ -1,6 +1,6 @@
 {
-  "name": "react-file-preview-code",
-  "displayName": "React File Preview-code",
+  "name": "react-suggestioner",
+  "displayName": "React Suggestioner",
   "description": "Ikona w pasku bocznym z podglądem komponentu React i przybornikiem Bootstrapa: przeciągaj gotowe elementy do kodu lub na podgląd, jak w projektancie WPF.",
   "version": "0.1.0",
   "publisher": "ZSERN-Enterprises",
@@ -43,7 +43,7 @@
       "activitybar": [
         {
           "id": "reactPreview",
-          "title": "React Preview-code",
+          "title": "React Suggestioner",
           "icon": "media/icon.svg"
         }
       ]
@@ -68,60 +68,60 @@
       {
         "command": "reactPreview.pickFile",
         "title": "Wybierz plik do podglądu",
-        "category": "React Preview-code",
+        "category": "React Suggestioner",
         "icon": "$(file-code)"
       },
       {
         "command": "reactPreview.refresh",
         "title": "Odśwież podgląd",
-        "category": "React Preview-code",
+        "category": "React Suggestioner",
         "icon": "$(refresh)"
       },
       {
         "command": "reactPreview.openInPanel",
         "title": "Otwórz podgląd w edytorze",
-        "category": "React Preview-code",
+        "category": "React Suggestioner",
         "icon": "$(open-preview)"
       },
       {
         "command": "reactPreview.openSource",
         "title": "Otwórz plik źródłowy",
-        "category": "React Preview-code",
+        "category": "React Suggestioner",
         "icon": "$(go-to-file)"
       },
       {
         "command": "reactPreview.previewThisFile",
-        "title": "Pokaż w React Preview",
-        "category": "React Preview-code"
+        "title": "Pokaż w React Suggestioner",
+        "category": "React Suggestioner"
       },
       {
         "command": "reactPreview.designOn",
         "title": "Tryb projektowania (przeciągaj elementy Bootstrapa)",
-        "category": "React Preview-code",
+        "category": "React Suggestioner",
         "icon": "$(tools)"
       },
       {
         "command": "reactPreview.designOff",
         "title": "Wyłącz tryb projektowania (interakcja z podglądem)",
-        "category": "React Preview-code",
+        "category": "React Suggestioner",
         "icon": "$(play)"
       },
       {
         "command": "reactPreview.insertItem",
         "title": "Wstaw w miejscu kursora",
-        "category": "React Preview-code",
+        "category": "React Suggestioner",
         "icon": "$(insert)"
       },
       {
         "command": "reactPreview.addBootstrap",
         "title": "Dodaj Bootstrap do projektu",
-        "category": "React Preview-code",
+        "category": "React Suggestioner",
         "icon": "$(add)"
       },
       {
         "command": "reactPreview.toggleHidden",
-        "title": "Ukryj/pokaż React Preview (np. do zrzutów ekranu)",
-        "category": "React Preview-code",
+        "title": "Ukryj/pokaż React Suggestioner (np. do zrzutów ekranu)",
+        "category": "React Suggestioner",
         "icon": "$(eye-closed)"
       }
     ],
@@ -205,7 +205,7 @@
       ]
     },
     "configuration": {
-      "title": "React Preview-code",
+      "title": "React Suggestioner",
       "properties": {
         "reactPreview.file": {
           "type": "string",

@@ -21,7 +21,7 @@ exports.run = async function () {
   const results = [];
   const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
   try {
-    const ext = vscode.extensions.all.find((e) => e.packageJSON.name === 'react-file-preview-code');
+    const ext = vscode.extensions.all.find((e) => e.packageJSON.name === 'react-suggestioner');
     check('extension found', ext);
 
     // Simulates clicking the activity bar icon

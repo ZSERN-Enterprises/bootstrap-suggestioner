@@ -1,6 +1,6 @@
-# React File Preview-code: zasady projektu
+# React Suggestioner: zasady projektu
 
-Identyfikator wtyczki: `ZSERN-Enterprises.react-file-preview-code` (dopisek „-code” odróżnia ją od innych wersji wtyczki u użytkownika). Ustawienia i komendy nadal mają prefiks `reactPreview.`.
+Identyfikator wtyczki: `ZSERN-Enterprises.react-suggestioner`. Ustawienia i komendy nadal mają prefiks `reactPreview.`.
 
 ## NAJWAŻNIEJSZE: wtyczka musi działać w 100% offline
 

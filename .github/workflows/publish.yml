@@ -88,7 +88,7 @@ jobs:
                 console.log("Verified", target, binPath, "sha256=" + actualHash.slice(0, 12));
               '
 
-              "$VSCE" package --target "$TARGET" --githubBranch master --out "$REPO_DIR/dist/react-file-preview-code-${TARGET}.vsix"
+              "$VSCE" package --target "$TARGET" --githubBranch master --out "$REPO_DIR/dist/react-suggestioner-${TARGET}.vsix"
             )
 
             rm -rf "$STAGE"
