@@ -13,8 +13,11 @@ on:
         default: false
 
 jobs:
-  test:
+  build-and-publish:
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
     steps:
       - uses: actions/checkout@v4
 
@@ -38,67 +41,65 @@ jobs:
       - name: Run unit tests
         run: npm test
 
-  package:
-    needs: test
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            target: win32-x64
-          - os: windows-11-arm
-            target: win32-arm64
-          - os: ubuntu-latest
-            target: linux-x64
-          - os: ubuntu-24.04-arm
-            target: linux-arm64
-          - os: macos-latest
-            target: darwin-arm64
-          - os: macos-15-intel
-            target: darwin-x64
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Package VSIX (${{ matrix.target }})
+      - name: Package all 6 platform VSIX targets
         run: |
-          node -e "require('fs').mkdirSync('dist', { recursive: true })"
-          npx vsce package --target ${{ matrix.target }} --out dist/react-file-preview-code-${{ matrix.target }}.vsix
+          set -euo pipefail
+          REPO_DIR="$PWD"
+          VSCE="$REPO_DIR/node_modules/.bin/vsce"
+          mkdir -p "$REPO_DIR/dist"
+
+          for TARGET in win32-x64 win32-arm64 linux-x64 linux-arm64 darwin-arm64 darwin-x64; do
+            OS="${TARGET%-*}"
+            CPU="${TARGET#*-}"
+            STAGE="$(mktemp -d)"
+            echo "::group::Packaging $TARGET (os=$OS cpu=$CPU)"
+
+            cp -R "$REPO_DIR/package.json" "$REPO_DIR/package-lock.json" "$REPO_DIR/.vscodeignore" \
+              "$REPO_DIR/LICENSE" "$REPO_DIR/README.md" "$REPO_DIR/CHANGELOG.md" \
+              "$REPO_DIR/src" "$REPO_DIR/media" "$STAGE/"
+
+            (
+              cd "$STAGE"
+              npm ci --omit=dev --os="$OS" --cpu="$CPU" --ignore-scripts
+
+              TARGET="$TARGET" node -e '
+                const assert = require("assert");
+                const crypto = require("crypto");
+                const fs = require("fs");
+                const path = require("path");
+
+                const target = process.env.TARGET;
+                const dirs = fs.readdirSync("node_modules/@esbuild");
+                assert.deepStrictEqual(dirs, [target], "Unexpected @esbuild dirs: " + dirs.join(", "));
+
+                const binRel = target.startsWith("win32-") ? "esbuild.exe" : "bin/esbuild";
+                const binPath = path.join("node_modules/@esbuild", target, binRel);
+                const stat = fs.statSync(binPath);
+                assert.ok(stat.isFile(), "Missing esbuild binary: " + binPath);
+                if (!target.startsWith("win32-")) {
+                  assert.ok((stat.mode & 0o111) !== 0, "Binary lacks +x permission: " + binPath);
+                }
+
+                const pkg = JSON.parse(fs.readFileSync("node_modules/esbuild/package.json", "utf8"));
+                const expectedHash = pkg["esbuild.binaryHashes"]["@esbuild/" + target + "/" + binRel];
+                assert.ok(expectedHash, "Missing expected SHA-256 for " + target);
+                const actualHash = crypto.createHash("sha256").update(fs.readFileSync(binPath)).digest("hex");
+                assert.strictEqual(actualHash, expectedHash, "SHA-256 mismatch for " + target);
+                console.log("Verified", target, binPath, "sha256=" + actualHash.slice(0, 12));
+              '
+
+              "$VSCE" package --target "$TARGET" --githubBranch master --out "$REPO_DIR/dist/react-file-preview-code-${TARGET}.vsix"
+            )
+
+            rm -rf "$STAGE"
+            echo "::endgroup::"
+          done
 
       - uses: actions/upload-artifact@v4
         with:
-          name: vsix-${{ matrix.target }}
+          name: vsix-packages
           path: dist/*.vsix
 
-  publish:
-    needs: package
-    if: ${{ inputs.dry_run != true }}
-    runs-on: ubuntu-latest
-    permissions:
-      id-token: write
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Install dependencies
-        run: npm ci
-
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: vsix-*
-          merge-multiple: true
-          path: dist
-
       - name: Publish to Visual Studio Marketplace (OIDC)
+        if: ${{ inputs.dry_run != true }}
         run: npx vsce publish --oidc --skip-duplicate --packagePath dist/*.vsix
