@@ -166,6 +166,10 @@ exports.run = async function () {
     const hooks = rp.getChildren(rcats.find((c) => c.id === 'hooks'));
     check('React snippets tree: own categories and items', rcats.length >= 5 && hooks.some((h) => h.id === 'react:use-state') && rp.getTreeItem(hooks[0]).contextValue === 'reactSnippet',
       rcats.map((c) => c.label).join(', '));
+    const tp = new ext.exports.ToolboxProvider();
+    check('both lists start collapsed (Bootstrap toolbox and React snippets)',
+      tp.getChildren().every((c) => tp.getTreeItem(c).collapsibleState === vscode.TreeItemCollapsibleState.Collapsed) &&
+        rcats.every((c) => rp.getTreeItem(c).collapsibleState === vscode.TreeItemCollapsibleState.Collapsed));
     // real drag: handleDrag gets the tree nodes and must put the snippet id under REACT_MIME
     const { ReactSnippetsDragController } = ext.exports;
     const dragDt = new vscode.DataTransfer();

@@ -722,7 +722,9 @@ class ToolboxProvider {
 
   getTreeItem(node) {
     if (node.kind === 'category') {
-      const t = new vscode.TreeItem(node.label, vscode.TreeItemCollapsibleState.Expanded);
+      // collapsed by default like "Snippety React"; the id gives a fresh tree state (older versions saved them expanded)
+      const t = new vscode.TreeItem(node.label, vscode.TreeItemCollapsibleState.Collapsed);
+      t.id = `toolbox-category:${node.id}`;
       t.iconPath = new vscode.ThemeIcon(node.icon);
       t.contextValue = 'category';
       return t;
@@ -856,7 +858,7 @@ function activate(context) {
     vscode.workspace.onDidChangeWorkspaceFolders(() => controller.render()),
   );
 
-  return { controller, toolboxDropProvider, TOOLBOX_MIME, REACT_MIME, ReactSnippetsProvider, ReactSnippetsDragController }; // used by the integration test
+  return { controller, toolboxDropProvider, TOOLBOX_MIME, REACT_MIME, ReactSnippetsProvider, ReactSnippetsDragController, ToolboxProvider }; // used by the integration test
 }
 
 function deactivate() {}
