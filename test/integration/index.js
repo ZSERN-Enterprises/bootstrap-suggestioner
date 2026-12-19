@@ -143,6 +143,22 @@ exports.run = async function () {
     check('insert at cursor command', ed.document.getText().includes('<h3>Nagłówek sekcji</h3>'));
     await vscode.commands.executeCommand('workbench.action.files.revert');
 
+    // buttons / inputs come wired: onChange + useState above return, onClick + handler
+    ed.selection = new vscode.Selection(new vscode.Position(9, 6), new vscode.Position(9, 6));
+    await vscode.commands.executeCommand('reactPreview.insertItem', { kind: 'item', id: 'input' });
+    const wiredText = ed.document.getText();
+    check('inserted input gets value/onChange and useState in the component',
+      wiredText.includes('value={text} onChange={(e) => setText(e.target.value)}') &&
+        wiredText.includes("  const [text, setText] = useState('');\n\n  return (") &&
+        (wiredText.match(/from 'react'/g) || []).length === 1,
+      wiredText);
+    await vscode.commands.executeCommand('workbench.action.files.revert');
+    const bdt = new vscode.DataTransfer();
+    bdt.set(TOOLBOX_MIME, new vscode.DataTransferItem('btn-primary'));
+    const bdrop = await toolboxDropProvider.provideDocumentDropEdits(ed.document, new vscode.Position(9, 6), bdt, new vscode.CancellationTokenSource().token);
+    check('dropped button gets onClick and a handler edit', bdrop && String(bdrop.insertText).includes('onClick={handleClick}') && bdrop.additionalEdit && bdrop.additionalEdit.size === 1,
+      bdrop && String(bdrop.insertText));
+
     // "Snippety React": separate tree, drop into the editor, insert at cursor with the import merged
     const { ReactSnippetsProvider, REACT_MIME } = ext.exports;
     const rp = new ReactSnippetsProvider();

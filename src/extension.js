@@ -7,6 +7,7 @@ const { bundleComponent, describeError, parseSourceTag } = require('./bundler');
 const { previewHtml, messageHtml, escapeHtml } = require('./html');
 const toolbox = require('./toolbox');
 const { computeInsertion, computeClassEdit } = require('./inserter');
+const { wireHandlers } = require('./handlers');
 const bsclasses = require('./bsclasses');
 const bootstrap = require('./bootstrap');
 const { planImport, planNamedImports } = require('./imports');
@@ -138,22 +139,31 @@ class PreviewController {
     }
     const editor = vscode.window.visibleTextEditors.find((e) => e.document === doc);
     const indentUnit = editor && editor.options.insertSpaces === false ? '\t' : editor ? ' '.repeat(Number(editor.options.tabSize) || 2) : undefined;
-    const edit = computeInsertion(doc.getText(), loc, position, jsx, { fileName: loc.file, indentUnit });
+    let edit = computeInsertion(doc.getText(), loc, position, jsx, { fileName: loc.file, indentUnit });
+    const wired = snippet ? undefined : wireToolboxJsx(doc, jsx, edit.start, indentUnit);
+    if (wired && wired.decl && wired.decl.offset <= edit.start) {
+      edit = computeInsertion(doc.getText(), loc, position, wired.jsx, { fileName: loc.file, indentUnit });
+    }
 
     const we = new vscode.WorkspaceEdit();
     const range = new vscode.Range(doc.positionAt(edit.start), doc.positionAt(edit.end));
     we.replace(uri, range, edit.text);
+    let shift = 0; // text added above the insertion (declarations, imports)
+    if (wired && wired.decl && wired.decl.offset <= edit.start) shift += addWiringEdits(we, doc, wired);
     if (snippet && snippet.imports) {
       // imports go above, at offsets before the insertion: both edits refer to the original text
       const plan = planNamedImports({ text: doc.getText(), fileName: loc.file, names: snippet.imports });
-      if (!plan.already && plan.insert.offset <= edit.start) we.insert(uri, doc.positionAt(plan.insert.offset), plan.insert.text);
+      if (!plan.already && plan.insert.offset <= edit.start) {
+        we.insert(uri, doc.positionAt(plan.insert.offset), plan.insert.text);
+        shift += plan.insert.text.length;
+      }
     }
     if (!(await vscode.workspace.applyEdit(we))) throw new Error('VS Code odrzucił zmianę pliku.');
     await doc.save(); // triggers the preview refresh
 
     if (editor) {
-      const start = doc.positionAt(edit.start);
-      const end = doc.positionAt(edit.start + edit.text.length);
+      const start = doc.positionAt(edit.start + shift);
+      const end = doc.positionAt(edit.start + shift + edit.text.length);
       editor.selection = new vscode.Selection(start, end);
       editor.revealRange(new vscode.Range(start, end), vscode.TextEditorRevealType.InCenterIfOutsideViewport);
     }
@@ -307,9 +317,15 @@ class PreviewController {
     }
     const jsx = toolbox.itemJsx(id);
     if (!jsx) return;
-    const pos = editor.selection.active;
-    const indent = /^[ \t]*/.exec(editor.document.lineAt(pos.line).text)[0];
-    await editor.insertSnippet(new vscode.SnippetString().appendText(toolbox.indentSnippet(jsx, indent)), editor.selection);
+    const doc = editor.document;
+    const pos = editor.selection.start;
+    const indent = /^[ \t]*/.exec(doc.lineAt(pos.line).text)[0];
+    const unit = editor.options.insertSpaces === false ? '\t' : ' '.repeat(Number(editor.options.tabSize) || 2);
+    const wired = wireToolboxJsx(doc, jsx, doc.offsetAt(pos), unit);
+    const we = new vscode.WorkspaceEdit();
+    we.replace(doc.uri, editor.selection, toolbox.indentSnippet(wired ? wired.jsx : jsx, indent));
+    if (wired) addWiringEdits(we, doc, wired);
+    await vscode.workspace.applyEdit(we);
   }
 
   // ---- target file -------------------------------------------------------
@@ -610,6 +626,30 @@ function describeImportPlan(plan, root) {
   return `Dodano ${plan.statement}`;
 }
 
+/**
+ * Toolbox JSX wired to the component at `offset` (onClick / onChange + useState / onSubmit),
+ * or undefined when wiring is off or there is nothing to wire.
+ */
+function wireToolboxJsx(document, jsx, offset, indentUnit) {
+  if (!vscode.workspace.getConfiguration(CONFIG, document.uri).get('toolboxHandlers', true)) return undefined;
+  const wired = wireHandlers(jsx, { text: document.getText(), offset, fileName: document.uri.fsPath, indentUnit });
+  return wired.decl ? wired : undefined;
+}
+
+/** Adds the handler / state declarations and the react import of `wired` (offsets of the original text). */
+function addWiringEdits(we, document, wired) {
+  we.insert(document.uri, document.positionAt(wired.decl.offset), wired.decl.text);
+  let added = wired.decl.text.length;
+  if (wired.imports.length) {
+    const plan = planNamedImports({ text: document.getText(), fileName: document.uri.fsPath, names: wired.imports });
+    if (!plan.already && plan.insert.offset < wired.decl.offset) {
+      we.insert(document.uri, document.positionAt(plan.insert.offset), plan.insert.text);
+      added += plan.insert.text.length;
+    }
+  }
+  return added; // characters added above the JSX
+}
+
 /** WorkspaceEdit adding a React snippet's named imports (useState…) to `document`, or undefined. */
 function buildReactImportEdit(document, snippet) {
   if (!snippet || !snippet.imports || !snippet.imports.length) return undefined;
@@ -755,8 +795,13 @@ const toolboxDropProvider = {
     const jsx = toolbox.itemJsx(id);
     if (!jsx) return undefined;
     const indent = /^[ \t]*/.exec(document.lineAt(position.line).text)[0];
-    const edit = new vscode.DocumentDropEdit(toolbox.indentSnippet(jsx, indent));
+    const wired = wireToolboxJsx(document, jsx, document.offsetAt(position));
+    const edit = new vscode.DocumentDropEdit(toolbox.indentSnippet(wired ? wired.jsx : jsx, indent));
     edit.title = `Wstaw Bootstrap: ${toolbox.getItem(id).label}`;
+    if (wired) {
+      edit.additionalEdit = new vscode.WorkspaceEdit();
+      addWiringEdits(edit.additionalEdit, document, wired);
+    }
     return edit;
   },
 };
