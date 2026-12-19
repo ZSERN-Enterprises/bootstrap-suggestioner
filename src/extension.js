@@ -9,13 +9,19 @@ const toolbox = require('./toolbox');
 const { computeInsertion, computeClassEdit } = require('./inserter');
 const bsclasses = require('./bsclasses');
 const bootstrap = require('./bootstrap');
-const { planImport } = require('./imports');
+const { planImport, planNamedImports } = require('./imports');
+const reactSnippets = require('./reactsnippets');
 
 const CONFIG = 'reactPreview';
 const SOURCE_GLOB = '**/*.{jsx,tsx,js,ts}';
 const SOURCE_EXCLUDE = '**/{node_modules,dist,build,out,.next,coverage}/**';
 const TOOLBOX_VIEW = 'reactPreview.toolbox';
-const TOOLBOX_MIME = `application/vnd.code.tree.${TOOLBOX_VIEW.toLowerCase()}`;
+// Own mime types: application/vnd.code.tree.<id> is reserved by VS Code for the dragged item handles,
+// so data put under it by handleDrag does not reach the editor drop provider.
+const TOOLBOX_MIME = 'application/vnd.zsern.bootstrap-item';
+const REACT_VIEW = 'reactPreview.reactSnippets';
+const REACT_MIME = 'application/vnd.zsern.react-snippet';
+let dndLog = () => {}; // drag & drop trace in the "React Preview-code" output (set in activate)
 const JSX_LANGUAGES = ['javascriptreact', 'typescriptreact', 'javascript', 'typescript'];
 const POSITION_LABELS = { before: 'przed', inside: 'wewnątrz', after: 'za' };
 
@@ -120,7 +126,8 @@ class PreviewController {
 
   /** Writes a toolbox item into the source file next to / inside the element the user dropped it on. */
   async insertFromDesigner({ item, src, position }) {
-    const jsx = toolbox.itemJsx(item);
+    const snippet = reactSnippets.isReactId(item) ? reactSnippets.getItem(item) : undefined;
+    const jsx = snippet ? (snippet.kind === 'jsx' ? reactSnippets.plainBody(snippet.body) : undefined) : toolbox.itemJsx(item);
     if (!jsx) throw new Error(`Nieznany element przybornika: ${item}`);
     if (!POSITION_LABELS[position]) throw new Error(`Nieznana pozycja: ${position}`);
     const loc = this.sourceLocation(src);
@@ -136,6 +143,11 @@ class PreviewController {
     const we = new vscode.WorkspaceEdit();
     const range = new vscode.Range(doc.positionAt(edit.start), doc.positionAt(edit.end));
     we.replace(uri, range, edit.text);
+    if (snippet && snippet.imports) {
+      // imports go above, at offsets before the insertion: both edits refer to the original text
+      const plan = planNamedImports({ text: doc.getText(), fileName: loc.file, names: snippet.imports });
+      if (!plan.already && plan.insert.offset <= edit.start) we.insert(uri, doc.positionAt(plan.insert.offset), plan.insert.text);
+    }
     if (!(await vscode.workspace.applyEdit(we))) throw new Error('VS Code odrzucił zmianę pliku.');
     await doc.save(); // triggers the preview refresh
 
@@ -145,7 +157,7 @@ class PreviewController {
       editor.selection = new vscode.Selection(start, end);
       editor.revealRange(new vscode.Range(start, end), vscode.TextEditorRevealType.InCenterIfOutsideViewport);
     }
-    const label = (toolbox.getItem(item) || {}).label || item;
+    const label = (snippet || toolbox.getItem(item) || {}).label || item;
     const message = `Wstawiono „${label}” ${POSITION_LABELS[edit.position]} elementem (${path.basename(loc.file)}:${loc.line}).`;
     this.output.appendLine(message);
     return message;
@@ -267,9 +279,22 @@ class PreviewController {
   /** Inserts a toolbox item at the cursor of the active editor (toolbox context menu / inline button). */
   async insertAtCursor(itemOrNode) {
     const id = typeof itemOrNode === 'string' ? itemOrNode : itemOrNode && itemOrNode.id;
-    const editor = vscode.window.activeTextEditor;
+    let editor = vscode.window.activeTextEditor;
     if (!editor) {
-      vscode.window.showInformationMessage('Otwórz plik JSX i ustaw kursor, albo przeciągnij element do edytora lub na podgląd.');
+      vscode.window.showInformationMessage('Otwórz plik JSX i ustaw kursor, a potem kliknij element na liście.');
+      return;
+    }
+    // a click in the tree moves focus there: give it back to the editor (keeps the cursor and selection)
+    editor = await vscode.window.showTextDocument(editor.document, { viewColumn: editor.viewColumn, selection: editor.selection, preserveFocus: false });
+    if (reactSnippets.isReactId(id)) {
+      const snippet = reactSnippets.getItem(id);
+      if (!snippet) return;
+      const pos = editor.selection.active;
+      const indent = /^[ \t]*/.exec(editor.document.lineAt(pos.line).text)[0];
+      await editor.insertSnippet(new vscode.SnippetString(toolbox.indentSnippet(snippet.body, indent)), editor.selection);
+      // imports after the snippet, computed on the text that already contains it
+      const importEdit = buildReactImportEdit(editor.document, snippet);
+      if (importEdit) await vscode.workspace.applyEdit(importEdit);
       return;
     }
     const item = toolbox.getItem(id);
@@ -426,6 +451,11 @@ class PreviewController {
                 categories: toolbox.CATEGORIES.filter((c) => c.id !== 'imports'),
                 items: toolbox.ITEMS.filter((i) => i.jsx).map(({ id, category, label, js }) => ({ id, category, label, js: !!js })),
                 bootstrapClasses: bsclasses.designerCatalog(),
+                // React JSX snippets: a separate section of the toolbox, only the ones that render on their own
+                react: {
+                  categories: reactSnippets.CATEGORIES.filter((c) => reactSnippets.ITEMS.some((i) => i.category === c.id && i.kind === 'jsx')),
+                  items: reactSnippets.ITEMS.filter((i) => i.kind === 'jsx').map(({ id, category, label }) => ({ id: reactSnippets.ID_PREFIX + id, category, label })),
+                },
               }
             : undefined,
         });
@@ -580,11 +610,73 @@ function describeImportPlan(plan, root) {
   return `Dodano ${plan.statement}`;
 }
 
+/** WorkspaceEdit adding a React snippet's named imports (useState…) to `document`, or undefined. */
+function buildReactImportEdit(document, snippet) {
+  if (!snippet || !snippet.imports || !snippet.imports.length) return undefined;
+  const plan = planNamedImports({ text: document.getText(), fileName: document.uri.fsPath, names: snippet.imports });
+  if (plan.already) return undefined;
+  const edit = new vscode.WorkspaceEdit();
+  edit.insert(document.uri, document.positionAt(plan.insert.offset), plan.insert.text);
+  return edit;
+}
+
+/** "Snippety React" tree: categories -> React snippets (a separate list from the Bootstrap toolbox). */
+class ReactSnippetsProvider {
+  getChildren(node) {
+    if (!node) return reactSnippets.CATEGORIES.map((c) => ({ kind: 'react-category', ...c }));
+    if (node.kind === 'react-category') {
+      return reactSnippets.ITEMS.filter((i) => i.category === node.id).map((i) => ({ ...i, kind: 'react', id: reactSnippets.ID_PREFIX + i.id })); // kind after the spread: snippets have their own kind (jsx/code)
+    }
+    return [];
+  }
+
+  getTreeItem(node) {
+    if (node.kind === 'react-category') {
+      const t = new vscode.TreeItem(node.label, vscode.TreeItemCollapsibleState.Collapsed);
+      t.id = `react-category:${node.id}`;
+      t.iconPath = new vscode.ThemeIcon(node.icon);
+      return t;
+    }
+    const t = new vscode.TreeItem(node.label, vscode.TreeItemCollapsibleState.None);
+    t.id = node.id;
+    t.iconPath = new vscode.ThemeIcon(node.kind === 'react' && node.imports ? 'symbol-function' : 'symbol-snippet');
+    t.description = node.imports ? node.imports.join(', ') : node.kind === 'react' && reactSnippets.getItem(node.id).kind === 'jsx' ? 'JSX' : undefined;
+    t.contextValue = 'reactSnippet';
+    t.command = { command: 'reactPreview.insertItem', title: 'Wstaw w miejscu kursora', arguments: [node] };
+    const md = new vscode.MarkdownString();
+    md.appendMarkdown(`**${node.label}**\n\n`);
+    md.appendMarkdown(
+      reactSnippets.getItem(node.id).kind === 'jsx'
+        ? 'Kliknij, aby wstawić w miejscu kursora, albo przeciągnij do edytora z wciśniętym Shift (lub na podgląd w trybie projektowania).\n'
+        : 'Kliknij, aby wstawić w miejscu kursora, albo przeciągnij do edytora z wciśniętym Shift. Pola do uzupełnienia przechodzisz klawiszem Tab.\n',
+    );
+    if (node.imports) md.appendMarkdown(`\nDopisze import: \`import { ${node.imports.join(', ')} } from 'react'\`\n`);
+    md.appendCodeblock(reactSnippets.plainBody(node.body), 'jsx');
+    t.tooltip = md;
+    return t;
+  }
+}
+
+class ReactSnippetsDragController {
+  constructor() {
+    this.dragMimeTypes = [REACT_MIME, 'text/plain'];
+    this.dropMimeTypes = [];
+  }
+
+  handleDrag(source, dataTransfer) {
+    const node = source.find((n) => n.kind === 'react');
+    dndLog(`przeciąganie snippetu React: ${node ? node.id : '(brak)'}`);
+    if (!node) return;
+    dataTransfer.set(REACT_MIME, new vscode.DataTransferItem(node.id));
+    dataTransfer.set('text/plain', new vscode.DataTransferItem(reactSnippets.plainBody(node.body)));
+  }
+}
+
 /** Toolbox tree: categories -> Bootstrap items. Items can be dragged into a JSX editor or onto the preview. */
 class ToolboxProvider {
   getChildren(node) {
     if (!node) return toolbox.CATEGORIES.map((c) => ({ kind: 'category', ...c }));
-    if (node.kind === 'category') return toolbox.ITEMS.filter((i) => i.category === node.id).map((i) => ({ kind: 'item', ...i }));
+    if (node.kind === 'category') return toolbox.ITEMS.filter((i) => i.category === node.id).map((i) => ({ ...i, kind: 'item' }));
     return [];
   }
 
@@ -601,12 +693,13 @@ class ToolboxProvider {
     t.iconPath = new vscode.ThemeIcon(isImport ? 'package' : 'symbol-snippet');
     t.description = isImport ? node.import.spec : node.js ? 'JS' : undefined;
     t.contextValue = 'toolboxItem';
+    t.command = { command: 'reactPreview.insertItem', title: 'Wstaw w miejscu kursora', arguments: [node] };
     const md = new vscode.MarkdownString();
     md.appendMarkdown(`**${node.label}**${node.js ? ' · wymaga JavaScriptu Bootstrapa' : ''}\n\n`);
     md.appendMarkdown(
       isImport
-        ? 'Przeciągnij do pliku JS/JSX: import trafi na górę pliku, do pozostałych importów. Jeśli pakietu npm nie ma w projekcie, wtyczka doda lokalną kopię (offline) i ścieżkę względną.\n'
-        : 'Przeciągnij do pliku JSX albo na podgląd w trybie projektowania.\n',
+        ? 'Kliknij (albo przeciągnij do pliku JS/JSX z wciśniętym Shift): import trafi na górę pliku, do pozostałych importów. Jeśli pakietu npm nie ma w projekcie, wtyczka doda lokalną kopię (offline) i ścieżkę względną.\n'
+        : 'Kliknij, aby wstawić w miejscu kursora, albo przeciągnij do edytora z wciśniętym Shift (lub na podgląd w trybie projektowania).\n',
     );
     md.appendCodeblock(toolbox.itemPreviewText(node), isImport ? 'js' : 'jsx');
     t.tooltip = md;
@@ -622,6 +715,7 @@ class ToolboxDragController {
 
   handleDrag(source, dataTransfer) {
     const node = source.find((n) => n.kind === 'item');
+    dndLog(`przeciąganie elementu Bootstrap: ${node ? node.id : '(brak)'}`);
     if (!node) return;
     dataTransfer.set(TOOLBOX_MIME, new vscode.DataTransferItem(node.id));
     // fallback for drop targets without our provider (plain text editors, other fields)
@@ -632,6 +726,20 @@ class ToolboxDragController {
 /** Drop of a toolbox item into a JSX/TSX editor: inserts the JSX indented to the drop line. */
 const toolboxDropProvider = {
   async provideDocumentDropEdits(document, position, dataTransfer) {
+    const types = [];
+    dataTransfer.forEach((_item, mime) => types.push(mime));
+    dndLog(`upuszczenie w ${path.basename(document.uri.fsPath)}:${position.line + 1} (${document.languageId}), typy: ${types.join(', ')}`);
+    const reactEntry = dataTransfer.get(REACT_MIME);
+    if (reactEntry) {
+      const snippet = reactSnippets.getItem((await reactEntry.asString()).trim());
+      if (!snippet) return undefined;
+      const indent = /^[ \t]*/.exec(document.lineAt(position.line).text)[0];
+      const drop = new vscode.DocumentDropEdit(new vscode.SnippetString(toolbox.indentSnippet(snippet.body, indent)));
+      drop.title = `Wstaw React: ${snippet.label}`;
+      const importEdit = buildReactImportEdit(document, snippet);
+      if (importEdit) drop.additionalEdit = importEdit;
+      return drop;
+    }
     const entry = dataTransfer.get(TOOLBOX_MIME);
     if (!entry) return undefined;
     const raw = await entry.asString();
@@ -655,19 +763,27 @@ const toolboxDropProvider = {
 
 function activate(context) {
   const controller = new PreviewController(context);
+  dndLog = (msg) => controller.output.appendLine(`[przeciąganie] ${msg}`);
   const toolboxView = vscode.window.createTreeView(TOOLBOX_VIEW, {
     treeDataProvider: new ToolboxProvider(),
     dragAndDropController: new ToolboxDragController(),
     showCollapseAll: true,
   });
 
+  const reactView = vscode.window.createTreeView(REACT_VIEW, {
+    treeDataProvider: new ReactSnippetsProvider(),
+    dragAndDropController: new ReactSnippetsDragController(),
+    showCollapseAll: true,
+  });
+
   context.subscriptions.push(
     controller.output,
     toolboxView,
+    reactView,
     vscode.languages.registerDocumentDropEditProvider(
       JSX_LANGUAGES.map((language) => ({ language })),
       toolboxDropProvider,
-      { dropMimeTypes: [TOOLBOX_MIME] },
+      { dropMimeTypes: [TOOLBOX_MIME, REACT_MIME] },
     ),
     vscode.commands.registerCommand('reactPreview.designOn', () => controller.setDesignMode(true)),
     vscode.commands.registerCommand('reactPreview.designOff', () => controller.setDesignMode(false)),
@@ -695,7 +811,7 @@ function activate(context) {
     vscode.workspace.onDidChangeWorkspaceFolders(() => controller.render()),
   );
 
-  return { controller, toolboxDropProvider, TOOLBOX_MIME }; // used by the integration test
+  return { controller, toolboxDropProvider, TOOLBOX_MIME, REACT_MIME, ReactSnippetsProvider, ReactSnippetsDragController }; // used by the integration test
 }
 
 function deactivate() {}

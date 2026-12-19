@@ -122,6 +122,14 @@ exports.run = async function () {
     await waitFor(() => controller.state.kind === 'ok' && controller.view.webview.html.includes('app-title text-center'));
     check('preview refreshes with the new class', controller.view.webview.html.includes('app-title text-center'));
 
+    // React JSX snippet dropped on the preview (designer)
+    check('designer toolbox has a React section', controller.view.webview.html.includes('"react:jsx-map"'));
+    await controller.onMessage({ type: 'insert', item: 'react:jsx-map', src: 'src/App.jsx:8:5', position: 'inside' }, fakeWebview);
+    const appReact = fs.readFileSync(appPath, 'utf8');
+    check('designer drop of a React snippet writes plain JSX', posted[3] && posted[3].ok && appReact.includes(".map((element) => (") && !appReact.includes('${'), JSON.stringify(posted[3]));
+    await waitFor(() => controller.state.kind === 'ok' && controller.view.webview.html.includes('Pierwszy'));
+    check('preview renders the React snippet', controller.state.kind === 'ok' && controller.view.webview.html.includes('Pierwszy'), controller.state.details);
+
     // drag from the toolbox tree into the editor -> DocumentDropEditProvider
     const { toolboxDropProvider, TOOLBOX_MIME } = ext.exports;
     const dt = new vscode.DataTransfer();
@@ -133,6 +141,42 @@ exports.run = async function () {
     ed.selection = new vscode.Selection(new vscode.Position(9, 6), new vscode.Position(9, 6));
     await vscode.commands.executeCommand('reactPreview.insertItem', { kind: 'item', id: 'h3' });
     check('insert at cursor command', ed.document.getText().includes('<h3>Nagłówek sekcji</h3>'));
+    await vscode.commands.executeCommand('workbench.action.files.revert');
+
+    // "Snippety React": separate tree, drop into the editor, insert at cursor with the import merged
+    const { ReactSnippetsProvider, REACT_MIME } = ext.exports;
+    const rp = new ReactSnippetsProvider();
+    const rcats = rp.getChildren();
+    const hooks = rp.getChildren(rcats.find((c) => c.id === 'hooks'));
+    check('React snippets tree: own categories and items', rcats.length >= 5 && hooks.some((h) => h.id === 'react:use-state') && rp.getTreeItem(hooks[0]).contextValue === 'reactSnippet',
+      rcats.map((c) => c.label).join(', '));
+    // real drag: handleDrag gets the tree nodes and must put the snippet id under REACT_MIME
+    const { ReactSnippetsDragController } = ext.exports;
+    const dragDt = new vscode.DataTransfer();
+    await new ReactSnippetsDragController().handleDrag([hooks[0]], dragDt, new vscode.CancellationTokenSource().token);
+    const dragged = dragDt.get(REACT_MIME);
+    check('handleDrag of a React snippet node puts its id in the data transfer', dragged && (await dragged.asString()) === hooks[0].id, dragged && (await dragged.asString()));
+    const rdt = new vscode.DataTransfer();
+    rdt.set(REACT_MIME, new vscode.DataTransferItem('react:use-effect'));
+    const rdrop = await toolboxDropProvider.provideDocumentDropEdits(ed.document, new vscode.Position(6, 2), rdt, new vscode.CancellationTokenSource().token);
+    const rtext = rdrop && (rdrop.insertText.value || String(rdrop.insertText));
+    check('drop React snippet into editor: snippet + import edit', rtext && rtext.includes('useEffect(() =>') && rdrop.additionalEdit && rdrop.additionalEdit.size === 1, rtext);
+    ed.selection = new vscode.Selection(new vscode.Position(6, 2), new vscode.Position(6, 2));
+    await vscode.commands.executeCommand('reactPreview.insertItem', { kind: 'react', id: 'react:use-ref' });
+    const withRef = ed.document.getText();
+    check('insert React snippet at cursor merges the react import', withRef.includes('const ref = useRef(null);') && /import \{ useState, useRef \} from 'react'/.test(withRef),
+      withRef.split('\n').slice(0, 8).join(' | '));
+    await vscode.commands.executeCommand('workbench.action.files.revert');
+    // click on a tree item (focus in the "Snippety React" view) inserts at the editor's cursor
+    const memoNode = rp.getChildren(rcats.find((c) => c.id === 'jsx')).find((n) => n.id === 'react:jsx-map');
+    const clickCmd = rp.getTreeItem(memoNode).command;
+    await vscode.commands.executeCommand('reactPreview.reactSnippets.focus');
+    ed.selection = new vscode.Selection(new vscode.Position(9, 6), new vscode.Position(9, 6));
+    await vscode.commands.executeCommand(clickCmd.command, ...clickCmd.arguments);
+    const afterClick = vscode.window.activeTextEditor;
+    check('click on a React snippet inserts it at the cursor and focuses the editor',
+      clickCmd.command === 'reactPreview.insertItem' && afterClick && afterClick.document === ed.document && ed.document.getText().includes("'Pierwszy'"),
+      afterClick && afterClick.document.uri.fsPath);
     await vscode.commands.executeCommand('workbench.action.files.revert');
 
     await vscode.commands.executeCommand('reactPreview.designOff');

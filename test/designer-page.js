@@ -9,6 +9,7 @@ const { bundleComponent } = require('../src/bundler');
 const { previewHtml, messageHtml } = require('../src/html');
 const toolbox = require('../src/toolbox');
 const bsclasses = require('../src/bsclasses');
+const reactSnippets = require('../src/reactsnippets');
 
 // Trimmed copy of the stylesheet VS Code injects into webviews, with Dark Modern colours.
 const VSCODE_DARK = `<style id="_defaultStyles">
@@ -43,7 +44,11 @@ function asVsCode(html) {
     file: 'src/App.jsx',
     extraImports: ['bootstrap/dist/css/bootstrap.min.css'],
   });
-  const designer = { categories: toolbox.CATEGORIES.filter((c) => c.id !== 'imports'), items: toolbox.ITEMS.filter((i) => i.jsx).map(({ id, category, label, js }) => ({ id, category, label, js: !!js })), bootstrapClasses: bsclasses.designerCatalog() };
+  const designer = { categories: toolbox.CATEGORIES.filter((c) => c.id !== 'imports'), items: toolbox.ITEMS.filter((i) => i.jsx).map(({ id, category, label, js }) => ({ id, category, label, js: !!js })), bootstrapClasses: bsclasses.designerCatalog(),
+    react: {
+      categories: reactSnippets.CATEGORIES.filter((c) => reactSnippets.ITEMS.some((i) => i.category === c.id && i.kind === 'jsx')),
+      items: reactSnippets.ITEMS.filter((i) => i.kind === 'jsx').map(({ id, category, label }) => ({ id: reactSnippets.ID_PREFIX + id, category, label })),
+    } };
   let html = previewHtml({ js: r.js, css: r.css, scripts: r.scripts, cspSource: "'self'", designer });
   const nonce = /nonce="([^"]+)"/.exec(html)[1];
   html = html.replace('</head>', `<script nonce="${nonce}">window.__posted=[];window.acquireVsCodeApi=()=>({postMessage:(m)=>window.__posted.push(m),getState:()=>window.__state,setState:(v)=>{window.__state=v}});</script></head>`);

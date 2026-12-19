@@ -99,6 +99,15 @@
     '.top .crow { margin: 0; border-color: var(--vscode-panel-border, rgba(128,128,128,.4)); }' +
     '.top .cgroup { display: none; }' +
     '.more { padding: 6px 10px; font-size: 12px; color: var(--vscode-descriptionForeground, inherit); }' +
+    '.section { display: flex; align-items: center; gap: 6px; width: 100%; margin: 6px 0 0; padding: 6px 10px; border: 0; border-radius: 0;' +
+    '  font-size: 12px; font-weight: 700; text-align: left; color: var(--vscode-sideBarSectionHeader-foreground, inherit);' +
+    '  background: var(--vscode-sideBarSectionHeader-background, rgba(128,128,128,.15));' +
+    '  border-top: 1px solid var(--vscode-sideBarSectionHeader-border, rgba(128,128,128,.25)); }' +
+    '.section:first-child { margin-top: 0; }' +
+    '.section .chev { width: 10px; }' +
+    '.section .name { flex: 1 1 auto; }' +
+    '.section .count { font-weight: 400; font-size: 11px; color: var(--vscode-descriptionForeground, inherit); }' +
+    '.top .section { width: 100%; }' +
     '.sel { position: fixed; z-index: 2147483644; pointer-events: none; display: none; box-sizing: border-box; outline: 2px solid #0d6efd; outline-offset: 1px; }' +
     '</style>' +
     '<div class="palette" part="palette">' +
@@ -347,46 +356,67 @@
     else renderElements(search.value);
   }
 
+  // sections of the "Elementy" tab: Bootstrap and React snippets, each one a collapsible list
+  var SECTIONS = [{ id: 'bootstrap', label: 'Bootstrap', categories: config.categories, items: config.items }];
+  if (config.react && config.react.items && config.react.items.length) {
+    SECTIONS.push({ id: 'react', label: 'React', categories: config.react.categories, items: config.react.items });
+  }
+
   function renderElements(filter) {
     var f = (filter || '').toLowerCase();
-    config.categories.forEach(function (cat) {
-      var items = config.items.filter(function (i) {
-        return i.category === cat.id && (!f || i.label.toLowerCase().indexOf(f) >= 0 || i.id.indexOf(f) >= 0);
+    var closed = getState().closedSections || {};
+    var shown = 0;
+    SECTIONS.forEach(function (sec) {
+      var cats = sec.categories.map(function (cat) {
+        return {
+          cat: cat,
+          items: sec.items.filter(function (i) {
+            return i.category === cat.id && (!f || i.label.toLowerCase().indexOf(f) >= 0 || i.id.indexOf(f) >= 0);
+          }),
+        };
+      }).filter(function (c) { return c.items.length; });
+      if (!cats.length) return;
+      var count = cats.reduce(function (n, c) { return n + c.items.length; }, 0);
+      shown += count;
+      // while searching every section is open, so no match is hidden
+      var open = !!f || !closed[sec.id];
+      if (SECTIONS.length > 1) {
+        var head = mk('button', 'section' + (open ? ' open' : ''));
+        head.type = 'button';
+        head.dataset.section = sec.id;
+        head.setAttribute('aria-expanded', open ? 'true' : 'false');
+        head.appendChild(mk('span', 'chev', open ? '▾' : '▸'));
+        head.appendChild(mk('span', 'name', sec.label));
+        head.appendChild(mk('span', 'count', String(count)));
+        list.appendChild(head);
+      }
+      if (!open) return;
+      cats.forEach(function (c) {
+        list.appendChild(mk('div', 'cat', c.cat.label));
+        var wrap = mk('div', 'items');
+        c.items.forEach(function (i) {
+          var el = mk('div', 'item');
+          el.draggable = true;
+          el.dataset.item = i.id;
+          el.title = i.js ? 'Wymaga JavaScriptu Bootstrapa (bootstrap.bundle.js)' : i.label;
+          el.appendChild(mk('span', 'label', i.label));
+          if (i.js) el.appendChild(mk('span', 'js', 'JS'));
+          wrap.appendChild(el);
+        });
+        list.appendChild(wrap);
       });
-      if (!items.length) return;
-      var h = document.createElement('div');
-      h.className = 'cat';
-      h.textContent = cat.label;
-      list.appendChild(h);
-      var wrap = document.createElement('div');
-      wrap.className = 'items';
-      items.forEach(function (i) {
-        var el = document.createElement('div');
-        el.className = 'item';
-        el.draggable = true;
-        el.dataset.item = i.id;
-        el.title = i.js ? 'Wymaga JavaScriptu Bootstrapa (bootstrap.bundle.js)' : i.label;
-        var l = document.createElement('span');
-        l.className = 'label';
-        l.textContent = i.label;
-        el.appendChild(l);
-        if (i.js) {
-          var s = document.createElement('span');
-          s.className = 'js';
-          s.textContent = 'JS';
-          el.appendChild(s);
-        }
-        wrap.appendChild(el);
-      });
-      list.appendChild(wrap);
     });
-    if (!list.children.length) {
-      var none = document.createElement('div');
-      none.className = 'empty';
-      none.textContent = 'Brak elementów pasujących do „' + filter + '”.';
-      list.appendChild(none);
-    }
+    if (!shown) list.appendChild(mk('div', 'empty', 'Brak elementów pasujących do „' + filter + '”.'));
   }
+
+  list.addEventListener('click', function (e) {
+    var head = e.target.closest && e.target.closest('[data-section]');
+    if (!head) return;
+    var closed = Object.assign({}, getState().closedSections || {});
+    closed[head.dataset.section] = head.getAttribute('aria-expanded') === 'true';
+    saveState({ closedSections: closed });
+    render();
+  });
   setTab(tab);
   search.addEventListener('input', function () { render(); });
 

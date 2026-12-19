@@ -61,6 +61,12 @@
           "name": "Przybornik Bootstrap",
           "icon": "media/icon.svg",
           "when": "!reactPreview.hidden"
+        },
+        {
+          "id": "reactPreview.reactSnippets",
+          "name": "Snippety React",
+          "icon": "media/icon.svg",
+          "when": "!reactPreview.hidden"
         }
       ]
     },
@@ -201,6 +207,16 @@
           "command": "reactPreview.insertItem",
           "when": "view == reactPreview.toolbox && viewItem == toolboxItem",
           "group": "navigation"
+        },
+        {
+          "command": "reactPreview.insertItem",
+          "when": "view == reactPreview.reactSnippets && viewItem == reactSnippet",
+          "group": "inline"
+        },
+        {
+          "command": "reactPreview.insertItem",
+          "when": "view == reactPreview.reactSnippets && viewItem == reactSnippet",
+          "group": "navigation"
         }
       ]
     },
@@ -252,13 +268,14 @@
   },
   "scripts": {
     "package": "vsce package",
-    "test": "node test/bundle-test.js && node test/inserter-test.js && node test/classes-test.js && node test/local-bootstrap-test.js && node test/bootstrap-test.js && node test/imports-test.js",
+    "test": "node test/bundle-test.js && node test/inserter-test.js && node test/classes-test.js && node test/react-snippets-test.js && node test/local-bootstrap-test.js && node test/bootstrap-test.js && node test/imports-test.js",
     "test:integration": "node test/run-integration.js",
     "test:local-bootstrap": "node test/local-bootstrap-test.js",
     "test:inserter": "node test/inserter-test.js",
     "test:bootstrap": "node test/bootstrap-test.js",
     "test:imports": "node test/imports-test.js",
-    "test:classes": "node test/classes-test.js"
+    "test:classes": "node test/classes-test.js",
+    "test:react-snippets": "node test/react-snippets-test.js"
   },
   "dependencies": {
     "@babel/parser": "^8.1.8",

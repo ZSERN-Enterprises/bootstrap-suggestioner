@@ -26,6 +26,7 @@ Przy każdej nowej funkcji sprawdź: czy zadziała z wyłączonym internetem?
 - `src/bootstrap.js` + `media/vendor/` (Bootstrap 5.3.9, Bootstrap Icons 1.13.2): wbudowany Bootstrap (dołączany do podglądu, gdy projekt go nie ma) oraz „Dodaj Bootstrap do projektu” (npm albo kopia offline do `src/assets/bootstrap`).
 - `src/imports.js`: elementy „Importy” w przyborniku. Import trafia do bloku importów; gdy pakietu npm nie ma, kopiuje plik z `media/vendor/` do `src/assets/` i wstawia ścieżkę względną (offline).
 - `src/toolbox.js`: biblioteka gotowych elementów Bootstrap 5 (JSX), `$ID` to unikalny sufiks.
+- `src/reactsnippets.js`: snippety React (osobny widok „Snippety React”): komponenty, hooki, JSX, zdarzenia, dane. `body` w składni snippetów VS Code, `kind: 'jsx'` = samodzielny JSX (można upuścić na podgląd), `imports` = nazwane importy dopisywane do `import { … } from 'react'` (`planNamedImports` w `src/imports.js`).
 - `src/inserter.js`: wstawianie JSX do pliku (przed / wewnątrz / za elementem) oraz edycja `className` (`computeClassEdit`) przez `@babel/parser` (offline, w `.vsix`).
 - `src/bsclasses.js`: katalog klas Bootstrapa 5 z wbudowanego `bootstrap.css` (grupy pasujące do tagów, ranking popularności i rodziny wzajemnie zastępujących się klas) dla zakładki **Klasy**.
 - `media/designer.js`: projektant w webview (przybornik w Shadow DOM, drag & drop, panel **Klasy**, kliknięcie otwiera kod). Elementy DOM mają `data-rp-src="plik:linia:kolumna"` z shima `jsx-dev-runtime` w `bundler.js`.
@@ -34,7 +35,7 @@ Przy każdej nowej funkcji sprawdź: czy zadziała z wyłączonym internetem?
 
 ## Testy
 
-- `npm test`: bundler, wstawianie JSX (`test/inserter-test.js`), klasy Bootstrapa (`test/classes-test.js`), lokalny i wbudowany Bootstrap (`test/bootstrap-test.js`), importy (`test/imports-test.js`).
+- `npm test`: bundler, wstawianie JSX (`test/inserter-test.js`), klasy Bootstrapa (`test/classes-test.js`), lokalny i wbudowany Bootstrap (`test/bootstrap-test.js`), importy (`test/imports-test.js`), snippety React (`test/react-snippets-test.js`).
 - `npm run test:classes`: katalog klas Bootstrapa i edycja `className`.
 - `npm run test:local-bootstrap`: scenariusze lokalnego Bootstrapa.
 - `npm run test:integration`: test w prawdziwym VS Code (pobiera VS Code do `.vscode-test/`, potrzebna sieć tylko przy pierwszym uruchomieniu).
