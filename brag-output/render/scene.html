@@ -1,0 +1,1767 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1920, height=1080, initial-scale=1.0">
+<title>Bootstrap Suggestioner — Launch Video</title>
+<link rel="stylesheet" href="../../media/vendor/bootstrap/css/bootstrap.min.css">
+<style>
+  *, *::before, *::after {
+    box-sizing: border-box;
+    transition: none !important;
+    animation: none !important;
+  }
+  html, body {
+    width: 1920px;
+    height: 1080px;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background: #0d1016;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    color: #f0f4fa;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  #stage {
+    position: relative;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    background: #0d1016;
+  }
+
+  /* Subtle background texture & RMS-driven radial glow */
+  .bg-grid {
+    position: absolute;
+    inset: 0;
+    background-image:
+      radial-gradient(rgba(255,255,255,0.055) 1px, transparent 1px);
+    background-size: 32px 32px;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .bg-glow-blue {
+    position: absolute;
+    width: 1100px;
+    height: 1100px;
+    left: -180px;
+    top: -260px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(13,110,253,0.28) 0%, rgba(13,110,253,0) 68%);
+    pointer-events: none;
+    z-index: 0;
+  }
+  .bg-glow-red {
+    position: absolute;
+    width: 980px;
+    height: 980px;
+    right: -180px;
+    bottom: -240px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(209,0,31,0.22) 0%, rgba(209,0,31,0) 68%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .scene {
+    position: absolute;
+    inset: 0;
+    display: none;
+    z-index: 2;
+  }
+
+  /* =================== SCENE 1: HOOK =================== */
+  #scene-1 {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 80px 120px;
+    text-align: center;
+  }
+  .s1-brand-row {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    margin-bottom: 42px;
+  }
+  .s1-logo-squircle {
+    width: 136px;
+    height: 136px;
+    border-radius: 30px;
+    background: #ffffff;
+    padding: 10px;
+    box-shadow: 0 22px 60px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.16);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .s1-logo-squircle img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    border-radius: 20px;
+  }
+  .s1-plus {
+    font-size: 30px;
+    font-weight: 700;
+    color: rgba(255,255,255,0.35);
+  }
+  .s1-activity-badge {
+    width: 108px;
+    height: 108px;
+    border-radius: 26px;
+    background: #181c24;
+    border: 1.5px solid rgba(97,218,251,0.45);
+    box-shadow: 0 18px 46px rgba(13,110,253,0.22);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #61dafb;
+  }
+  .s1-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 22px;
+    border-radius: 999px;
+    background: rgba(13,110,253,0.14);
+    border: 1px solid rgba(77,163,255,0.38);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: #7cc0ff;
+    margin-bottom: 34px;
+  }
+  .s1-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #4da3ff;
+  }
+  .s1-title {
+    margin: 0 0 28px 0;
+    font-family: 'Inter Display', 'Inter', system-ui, sans-serif;
+    font-size: 80px;
+    font-weight: 800;
+    line-height: 1.07;
+    letter-spacing: -0.03em;
+    color: #ffffff;
+    max-width: 1380px;
+  }
+  .s1-title .accent {
+    color: #4da3ff;
+  }
+  .s1-sub {
+    margin: 0;
+    font-size: 32px;
+    font-weight: 500;
+    line-height: 1.4;
+    color: #9fb0c7;
+    max-width: 1120px;
+  }
+
+  /* =================== TOP STAGE CAPTION BAR (S2 / S3) =================== */
+  .top-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 1760px;
+    margin: 28px auto 18px auto;
+  }
+  .stage-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 18px;
+    border-radius: 999px;
+    background: rgba(13,110,253,0.16);
+    border: 1px solid rgba(77,163,255,0.4);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: #7cc0ff;
+    text-transform: uppercase;
+  }
+  .stage-caption {
+    margin: 0;
+    font-size: 31px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: #f4f7fb;
+  }
+  .stage-caption span.muted {
+    color: #8fa1b9;
+    font-weight: 500;
+  }
+
+  /* =================== VS CODE WINDOW CHROME =================== */
+  .vscode-win {
+    width: 1760px;
+    height: 910px;
+    margin: 0 auto;
+    border-radius: 16px;
+    overflow: hidden;
+    background: #1e1e1e;
+    border: 1px solid #2e3646;
+    box-shadow: 0 36px 96px rgba(0,0,0,0.68), 0 0 0 1px rgba(255,255,255,0.04);
+    display: flex;
+    flex-direction: column;
+  }
+  .vsc-titlebar {
+    height: 42px;
+    flex: none;
+    background: #181a1f;
+    border-bottom: 1px solid #2a2d34;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    padding: 0 18px;
+  }
+  .win-dots {
+    position: absolute;
+    left: 18px;
+    display: flex;
+    gap: 9px;
+  }
+  .win-dots i {
+    display: block;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+  }
+  .dot-r { background: #ff5f56; }
+  .dot-y { background: #ffbd2e; }
+  .dot-g { background: #27c93f; }
+  .win-title-text {
+    font-size: 14px;
+    font-weight: 500;
+    color: #9ba5b4;
+    font-family: 'Inter', system-ui, sans-serif;
+  }
+  .win-title-text strong {
+    color: #d9e0ea;
+    font-weight: 600;
+  }
+
+  .vsc-body {
+    flex: 1 1 auto;
+    display: flex;
+    min-height: 0;
+    position: relative;
+  }
+
+  /* Activity Bar */
+  .vsc-actbar {
+    width: 58px;
+    flex: none;
+    background: #181a1f;
+    border-right: 1px solid #2b2e35;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-top: 12px;
+    gap: 10px;
+  }
+  .act-icon {
+    width: 58px;
+    height: 50px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #6c7380;
+    position: relative;
+  }
+  .act-icon.active {
+    color: #ffffff;
+  }
+  .act-icon.active::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 8px;
+    bottom: 8px;
+    width: 3px;
+    background: #0d6efd;
+    border-radius: 0 2px 2px 0;
+  }
+
+  /* Designer Sidebar (#252526 matches media/designer.js) */
+  .vsc-toolbox {
+    width: 315px;
+    flex: none;
+    background: #252526;
+    border-right: 1px solid #33363d;
+    display: flex;
+    flex-direction: column;
+    color: #cccccc;
+    font-size: 14px;
+  }
+  .tb-head {
+    padding: 12px 14px 10px;
+    border-bottom: 1px solid rgba(128,128,128,0.25);
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .tb-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .tb-title-row strong {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #e0e0e0;
+  }
+  .tb-badge-bs {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: rgba(13,110,253,0.2);
+    color: #79b8ff;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .tb-tabs {
+    display: flex;
+    gap: 4px;
+  }
+  .tb-tab {
+    flex: 1 1 0;
+    text-align: center;
+    padding: 5px 8px;
+    font-size: 13px;
+    color: #9ba0a8;
+    border-bottom: 2px solid transparent;
+  }
+  .tb-tab.on {
+    color: #ffffff;
+    font-weight: 600;
+    border-bottom-color: #007fd4;
+  }
+  .tb-search {
+    padding: 6px 10px;
+    border-radius: 3px;
+    background: #3c3c3c;
+    border: 1px solid rgba(128,128,128,0.38);
+    color: #9ca3af;
+    font-size: 13px;
+  }
+  .tb-list {
+    flex: 1 1 auto;
+    padding: 4px 0 8px;
+    overflow: hidden;
+  }
+  .tb-cat {
+    padding: 12px 14px 5px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #9da5b4;
+  }
+  .tb-items {
+    padding: 0 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .tb-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 10px;
+    border-radius: 4px;
+    border: 1px solid transparent;
+    font-size: 14px;
+    color: #d4d4d4;
+  }
+  .tb-item.hovered {
+    background: #2a2d2e;
+    border-color: #007fd4;
+    color: #ffffff;
+  }
+  .tb-item.grabbed {
+    background: rgba(13,110,253,0.18);
+    border-color: #0d6efd;
+    color: #ffffff;
+    font-weight: 600;
+  }
+  .tb-js {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 8px;
+    background: #4d4d4d;
+    color: #ffffff;
+  }
+  .tb-status {
+    padding: 10px 14px;
+    font-size: 12.5px;
+    color: #9ba5b4;
+    border-top: 1px solid rgba(128,128,128,0.25);
+    background: #222325;
+  }
+  .tb-status.done {
+    color: #6ee7b7;
+  }
+
+  /* Editor Pane */
+  .vsc-editor {
+    width: 710px;
+    flex: none;
+    background: #1e1e1e;
+    border-right: 1px solid #2e323b;
+    display: flex;
+    flex-direction: column;
+  }
+  .ed-tabs {
+    height: 40px;
+    background: #252526;
+    border-bottom: 1px solid #2b2e35;
+    display: flex;
+    align-items: center;
+  }
+  .ed-tab {
+    height: 40px;
+    padding: 0 18px;
+    background: #1e1e1e;
+    border-right: 1px solid #2b2e35;
+    border-top: 2px solid #0d6efd;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13.5px;
+    color: #e6edf3;
+  }
+  .ed-tab-react { color: #61dafb; font-weight: 700; }
+  .ed-tab-sub {
+    padding: 0 16px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    color: #7d8590;
+    border-right: 1px solid #2b2e35;
+  }
+  .ed-code {
+    flex: 1 1 auto;
+    padding: 18px 0;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 15.5px;
+    line-height: 1.66;
+    color: #d4d4d4;
+    overflow: hidden;
+  }
+  .cl {
+    display: flex;
+    padding: 0 16px 0 0;
+    white-space: pre;
+  }
+  .cl.inserted {
+    background: rgba(34, 197, 94, 0.16);
+    border-left: 3px solid #22c55e;
+  }
+  .cl.flash-edit {
+    background: rgba(13, 110, 253, 0.18);
+    border-left: 3px solid #0d6efd;
+  }
+  .ln {
+    width: 48px;
+    flex: none;
+    text-align: right;
+    padding-right: 16px;
+    color: #606773;
+    user-select: none;
+  }
+  /* Dark+ syntax colors */
+  .kw { color: #c586c0; }
+  .fn { color: #dcdcaa; }
+  .tag { color: #569cd6; }
+  .comp { color: #4ec9b0; }
+  .attr { color: #9cdcfe; }
+  .str { color: #ce9178; }
+  .pun { color: #808080; }
+  .txt { color: #d4d4d4; }
+  .num { color: #b5cea8; }
+
+  .ed-footer {
+    height: 36px;
+    background: #181a1f;
+    border-top: 1px solid #2b2e35;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12.5px;
+    color: #8b949e;
+  }
+  .ed-save-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: #4ade80;
+    font-weight: 600;
+  }
+
+  /* Preview Pane */
+  .vsc-preview {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    background: #ffffff;
+    position: relative;
+  }
+  .pv-toolbar {
+    height: 40px;
+    flex: none;
+    background: #252526;
+    border-bottom: 1px solid #33363d;
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: #cccccc;
+    font-size: 13px;
+  }
+  .pv-toolbar-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .pv-title {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: #e0e0e0;
+    text-transform: uppercase;
+  }
+  .pv-hint {
+    font-size: 12px;
+    color: #9ba5b4;
+  }
+  .pv-mode-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 4px;
+    background: #0d6efd;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .preview-canvas {
+    flex: 1 1 auto;
+    padding: 28px 34px;
+    background: #ffffff;
+    color: #212529;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    position: relative;
+  }
+  .preview-canvas .app-title {
+    color: #0ea5e9;
+    font-size: 1.75rem;
+    font-weight: 700;
+    margin: 0 0 1.15rem 0;
+  }
+
+  /* Exact media/designer.js drop & selection overlays */
+  .designer-box-inside {
+    position: fixed;
+    z-index: 40;
+    pointer-events: none;
+    display: none;
+    outline: 2.5px dashed #0d6efd;
+    outline-offset: 2px;
+    background: rgba(13,110,253,0.08);
+    border-radius: 4px;
+  }
+  .designer-tag {
+    position: fixed;
+    z-index: 45;
+    pointer-events: none;
+    display: none;
+    padding: 4px 10px;
+    font: 600 13px/1.35 'JetBrains Mono', Consolas, monospace;
+    background: #0d6efd;
+    color: #ffffff;
+    border-radius: 4px;
+    white-space: nowrap;
+    box-shadow: 0 4px 12px rgba(13,110,253,0.35);
+  }
+  .designer-sel-box {
+    position: fixed;
+    z-index: 42;
+    pointer-events: none;
+    display: none;
+    outline: 3px solid #0d6efd;
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+
+  /* Drag ghost & mouse cursor */
+  .drag-ghost {
+    position: fixed;
+    z-index: 80;
+    pointer-events: none;
+    display: none;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: 6px;
+    background: #1f2937;
+    border: 1.5px solid #0d6efd;
+    color: #ffffff;
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    box-shadow: 0 14px 30px rgba(0,0,0,0.45);
+  }
+  .drag-ghost-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: rgba(13,110,253,0.28);
+    color: #93c5fd;
+  }
+
+  .cursor-svg {
+    position: fixed;
+    z-index: 100;
+    pointer-events: none;
+    display: none;
+    width: 34px;
+    height: 34px;
+    filter: drop-shadow(0 4px 8px rgba(0,0,0,0.45));
+  }
+
+  /* =================== SCENE 3: KLASY PANEL ZOOM =================== */
+  #scene-2, #scene-3, #scene-4, #scene-5 {
+    flex-direction: column;
+  }
+  .s3-toolbox {
+    width: 580px;
+    flex: none;
+    background: #252526;
+    border-right: 1px solid #33363d;
+    display: flex;
+    flex-direction: column;
+    color: #cccccc;
+  }
+  .s3-toolbox .tb-head {
+    padding: 16px 22px 12px;
+  }
+  .s3-toolbox .tb-title-row strong {
+    font-size: 14px;
+  }
+  .s3-toolbox .tb-tab {
+    font-size: 16px;
+    padding: 7px 12px;
+  }
+  .selinfo-panel {
+    padding: 16px 22px 10px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .selinfo-code {
+    display: block;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 18px;
+    font-weight: 700;
+    color: #7cc0ff;
+    margin-bottom: 4px;
+  }
+  .selinfo-where {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    color: #9da5b4;
+  }
+  .chips-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 14px 22px;
+    border-bottom: 1px solid rgba(255,255,255,0.07);
+    background: rgba(0,0,0,0.14);
+  }
+  .bs-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: #0d6efd;
+    color: #ffffff;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .bs-chip.neutral {
+    background: #40444b;
+  }
+  .bs-chip.swapped {
+    background: #198754;
+  }
+  .crow-list {
+    padding: 10px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .crow-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-radius: 7px;
+    border: 1px solid rgba(255,255,255,0.07);
+    background: rgba(255,255,255,0.02);
+  }
+  .crow-item.hovered {
+    background: #2a2d2e;
+    border-color: #0d6efd;
+  }
+  .crow-item.applied {
+    background: rgba(25,135,84,0.16);
+    border-color: #198754;
+  }
+  .crow-name {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 17px;
+    font-weight: 600;
+    color: #f3f4f6;
+  }
+  .crow-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .crow-group {
+    font-size: 13px;
+    color: #9ca3af;
+  }
+  .crow-badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: rgba(13,110,253,0.22);
+    color: #7cc0ff;
+  }
+  .crow-badge.ok {
+    background: rgba(25,135,84,0.28);
+    color: #6ee7b7;
+  }
+
+  .s3-right {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    background: #1e1e1e;
+  }
+  .s3-preview-area {
+    flex: 1 1 auto;
+    background: #ffffff;
+    display: flex;
+    flex-direction: column;
+  }
+  .s3-preview-body {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 64px;
+    position: relative;
+  }
+  .s3-card-scale {
+    width: 680px;
+    transform: scale(1.22);
+    transform-origin: center center;
+  }
+  .s3-live-badge {
+    position: absolute;
+    top: 22px;
+    right: 28px;
+    padding: 7px 14px;
+    border-radius: 8px;
+    background: #0f172a;
+    color: #f8fafc;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    font-weight: 600;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.18);
+  }
+  .s3-code-strip {
+    height: 190px;
+    flex: none;
+    background: #16181d;
+    border-top: 1px solid #2e3440;
+    padding: 18px 28px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .s3-code-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    font-weight: 600;
+    color: #8b949e;
+    margin-bottom: 10px;
+  }
+  .s3-code-line {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 20px;
+    line-height: 1.5;
+    padding: 12px 18px;
+    border-radius: 8px;
+    background: #1e1e1e;
+    border: 1px solid #2f3644;
+    white-space: pre;
+  }
+
+  /* =================== SCENE 4: OFFLINE BENTO =================== */
+  #scene-4 {
+    align-items: center;
+    justify-content: center;
+    padding: 80px 120px;
+  }
+  .s4-header {
+    text-align: center;
+    margin-bottom: 58px;
+  }
+  .s4-title {
+    margin: 18px 0 0 0;
+    font-family: 'Inter Display', 'Inter', system-ui, sans-serif;
+    font-size: 62px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: #ffffff;
+  }
+  .s4-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 520px);
+    gap: 32px;
+  }
+  .spec-card {
+    background: linear-gradient(180deg, rgba(28,33,46,0.95) 0%, rgba(20,24,33,0.95) 100%);
+    border: 1px solid rgba(255,255,255,0.11);
+    border-radius: 24px;
+    padding: 46px 42px;
+    box-shadow: 0 28px 64px rgba(0,0,0,0.45);
+    display: flex;
+    flex-direction: column;
+    min-height: 390px;
+  }
+  .spec-num {
+    font-family: 'Inter Display', 'Inter', system-ui, sans-serif;
+    font-size: 68px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    margin-bottom: 24px;
+  }
+  .spec-num.blue { color: #4da3ff; }
+  .spec-num.green { color: #34d399; }
+  .spec-num.keycap {
+    display: inline-block;
+    align-self: flex-start;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 40px;
+    padding: 14px 22px;
+    border-radius: 14px;
+    background: #11151d;
+    border: 1.5px solid #3c4659;
+    border-bottom-width: 5px;
+    color: #f8fafc;
+    margin-bottom: 22px;
+  }
+  .spec-heading {
+    margin: 0 0 14px 0;
+    font-size: 29px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: #ffffff;
+  }
+  .spec-body {
+    margin: 0;
+    font-size: 21px;
+    line-height: 1.52;
+    color: #9fb0c7;
+  }
+
+  /* =================== SCENE 5: OUTRO PAYOFF =================== */
+  #scene-5 {
+    background: #f8f9fa;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 80px;
+  }
+  .s5-aura-blue {
+    position: absolute;
+    width: 960px;
+    height: 960px;
+    left: -140px;
+    top: -180px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(13,110,253,0.12) 0%, rgba(13,110,253,0) 68%);
+    pointer-events: none;
+  }
+  .s5-aura-red {
+    position: absolute;
+    width: 920px;
+    height: 920px;
+    right: -120px;
+    bottom: -180px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(209,0,31,0.10) 0%, rgba(209,0,31,0) 68%);
+    pointer-events: none;
+  }
+  .s5-content {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .s5-logo-card {
+    width: 230px;
+    height: 230px;
+    border-radius: 44px;
+    background: #ffffff;
+    padding: 16px;
+    border: 1px solid rgba(15,23,42,0.08);
+    box-shadow: 0 26px 70px rgba(15,23,42,0.12);
+    margin-bottom: 40px;
+  }
+  .s5-logo-card img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    border-radius: 28px;
+  }
+  .s5-title {
+    margin: 0 0 24px 0;
+    font-family: 'Inter Display', 'Inter', system-ui, sans-serif;
+    font-size: 74px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: #0f172a;
+  }
+  .s5-id-pill {
+    padding: 13px 28px;
+    border-radius: 999px;
+    background: #ffffff;
+    border: 1.5px solid rgba(13,110,253,0.35);
+    box-shadow: 0 8px 24px rgba(13,110,253,0.08);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 25px;
+    font-weight: 600;
+    color: #0d6efd;
+    margin-bottom: 26px;
+  }
+  .s5-meta {
+    margin: 0;
+    font-size: 26px;
+    font-weight: 500;
+    color: #475569;
+  }
+  .s5-credit {
+    position: absolute;
+    right: 36px;
+    bottom: 24px;
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    color: #64748b;
+    z-index: 3;
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="bg-grid"></div>
+  <div class="bg-glow-blue" id="glow-blue"></div>
+  <div class="bg-glow-red" id="glow-red"></div>
+
+  <!-- SCENE 1: HOOK -->
+  <section class="scene" id="scene-1">
+    <div class="s1-brand-row" id="s1-logos">
+      <div class="s1-logo-squircle" id="s1-logo-box">
+        <img src="../../media/logo.jpg" alt="ZSERN Bootstrap Suggestioner">
+      </div>
+      <span class="s1-plus">+</span>
+      <div class="s1-activity-badge">
+        <svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45">
+          <circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/>
+          <ellipse cx="12" cy="12" rx="10" ry="3.8"/>
+          <ellipse cx="12" cy="12" rx="10" ry="3.8" transform="rotate(60 12 12)"/>
+          <ellipse cx="12" cy="12" rx="10" ry="3.8" transform="rotate(120 12 12)"/>
+        </svg>
+      </div>
+    </div>
+    <div class="s1-eyebrow" id="s1-eyebrow">
+      <span class="s1-dot"></span>
+      VS CODE EXTENSION · 100% OFFLINE
+    </div>
+    <h1 class="s1-title" id="s1-title">
+      React + Bootstrap 5.<br>
+      <span class="accent">Jak w projektancie WPF.</span>
+    </h1>
+    <p class="s1-sub" id="s1-sub">
+      Przeciągasz komponent na podgląd — czysty JSX trafia prosto do pliku.
+    </p>
+  </section>
+
+  <!-- SCENE 2: DRAG & DROP DESIGNER -->
+  <section class="scene" id="scene-2">
+    <div class="top-banner" id="s2-banner">
+      <div class="stage-pill"><span class="s1-dot"></span> Tryb projektowania</div>
+      <p class="stage-caption">Przeciągnij z Przybornika <span class="muted">→</span> czysty JSX trafia do <span style="color:#7cc0ff;font-family:'JetBrains Mono',monospace;">App.jsx</span></p>
+    </div>
+
+    <div class="vscode-win" id="s2-win">
+      <div class="vsc-titlebar">
+        <div class="win-dots"><i class="dot-r"></i><i class="dot-y"></i><i class="dot-g"></i></div>
+        <div class="win-title-text"><strong>example-react-app</strong> — Bootstrap Suggestioner (Tryb projektowania)</div>
+      </div>
+
+      <div class="vsc-body">
+        <!-- Activity bar -->
+        <div class="vsc-actbar">
+          <div class="act-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          </div>
+          <div class="act-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          </div>
+          <div class="act-icon active">
+            <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/>
+              <ellipse cx="12" cy="12" rx="10" ry="3.8"/>
+              <ellipse cx="12" cy="12" rx="10" ry="3.8" transform="rotate(60 12 12)"/>
+              <ellipse cx="12" cy="12" rx="10" ry="3.8" transform="rotate(120 12 12)"/>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Toolbox sidebar -->
+        <aside class="vsc-toolbox">
+          <div class="tb-head">
+            <div class="tb-title-row">
+              <strong>Przybornik</strong>
+              <span class="tb-badge-bs">36 elementów</span>
+            </div>
+            <div class="tb-tabs">
+              <div class="tb-tab on">Elementy</div>
+              <div class="tb-tab">Klasy</div>
+            </div>
+            <div class="tb-search">Szukaj elementu…</div>
+          </div>
+
+          <div class="tb-list">
+            <div class="tb-cat">Układ</div>
+            <div class="tb-items">
+              <div class="tb-item"><span>Container</span></div>
+              <div class="tb-item"><span>Wiersz: 2 kolumny</span></div>
+            </div>
+
+            <div class="tb-cat">Przyciski</div>
+            <div class="tb-items">
+              <div class="tb-item"><span>Przycisk główny</span></div>
+              <div class="tb-item"><span>Grupa przycisków</span></div>
+            </div>
+
+            <div class="tb-cat">Komponenty</div>
+            <div class="tb-items">
+              <div class="tb-item"><span>Karta</span></div>
+              <div class="tb-item" id="item-alert"><span>Alert</span></div>
+              <div class="tb-item"><span>Alert z zamknięciem</span><span class="tb-js">JS</span></div>
+              <div class="tb-item"><span>Znaczek (badge)</span></div>
+              <div class="tb-item"><span>Lista</span></div>
+              <div class="tb-item"><span>Akordeon</span><span class="tb-js">JS</span></div>
+            </div>
+
+            <div class="tb-cat">Importy</div>
+            <div class="tb-items">
+              <div class="tb-item"><span>Bootstrap CSS</span></div>
+              <div class="tb-item"><span>Bootstrap Icons</span></div>
+            </div>
+          </div>
+
+          <div class="tb-status" id="s2-tb-status">Przeciągnij element na podgląd…</div>
+        </aside>
+
+        <!-- Code Editor -->
+        <div class="vsc-editor">
+          <div class="ed-tabs">
+            <div class="ed-tab"><span class="ed-tab-react">JSX</span> src/App.jsx</div>
+            <div class="ed-tab-sub">src/components/Card.jsx</div>
+          </div>
+
+          <div class="ed-code" id="s2-code"></div>
+
+          <div class="ed-footer">
+            <span id="s2-ed-left">UTF-8 · LF · JavaScript JSX</span>
+            <span id="s2-ed-right"></span>
+          </div>
+        </div>
+
+        <!-- Preview Panel -->
+        <div class="vsc-preview">
+          <div class="pv-toolbar">
+            <div class="pv-toolbar-left">
+              <span class="pv-title">Podgląd</span>
+              <span class="pv-hint">· Bootstrap z wtyczki</span>
+            </div>
+            <span class="pv-mode-pill">🛠 Tryb projektowania</span>
+          </div>
+
+          <div class="preview-canvas">
+            <div class="container py-2">
+              <h1 class="app-title">Przykładowa aplikacja</h1>
+              <div class="card shadow-sm">
+                <div class="card-header fw-semibold">Licznik</div>
+                <div class="card-body" id="card-body-drop">
+                  <p class="mb-3">Kliknięto 0 razy.</p>
+                  <button type="button" class="btn btn-primary">Kliknij</button>
+                  <div id="dropped-alert-wrap" style="display:none; overflow:hidden;">
+                    <div class="alert alert-primary mt-3 mb-0" role="alert">Informacja dla użytkownika.</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="designer-box-inside" id="s2-drop-box"></div>
+    <div class="designer-tag" id="s2-drop-tag">wewnątrz &lt;div.card-body&gt;</div>
+    <div class="drag-ghost" id="s2-drag-ghost">
+      <span>Alert</span>
+      <span class="drag-ghost-tag">&lt;div.alert&gt;</span>
+    </div>
+  </section>
+
+  <!-- SCENE 3: KLASY TAB LIVE EDIT & CONFLICT SWAP -->
+  <section class="scene" id="scene-3">
+    <div class="top-banner" id="s3-banner">
+      <div class="stage-pill"><span class="s1-dot"></span> Zakładka Klasy</div>
+      <p class="stage-caption">Podgląd po najechaniu <span class="muted">·</span> konflikty podmieniają się same</p>
+    </div>
+
+    <div class="vscode-win" id="s3-win">
+      <div class="vsc-titlebar">
+        <div class="win-dots"><i class="dot-r"></i><i class="dot-y"></i><i class="dot-g"></i></div>
+        <div class="win-title-text"><strong>Przybornik → Klasy</strong> — &lt;button#btn-kliknij&gt; · src/App.jsx:12</div>
+      </div>
+
+      <div class="vsc-body">
+        <aside class="s3-toolbox">
+          <div class="tb-head">
+            <div class="tb-title-row">
+              <strong>Przybornik</strong>
+              <span class="tb-badge-bs">Bootstrap 5.3.9</span>
+            </div>
+            <div class="tb-tabs">
+              <div class="tb-tab">Elementy</div>
+              <div class="tb-tab on">Klasy</div>
+            </div>
+          </div>
+
+          <div class="selinfo-panel">
+            <code class="selinfo-code" id="s3-sel-code">&lt;button.btn.btn-primary&gt;</code>
+            <span class="selinfo-where">src/App.jsx:12:9 · kliknięto w podglądzie</span>
+          </div>
+
+          <div class="chips-wrap" id="s3-chips">
+            <span class="bs-chip neutral">btn ×</span>
+            <span class="bs-chip" id="s3-chip-variant">btn-primary ×</span>
+            <span class="bs-chip swapped" id="s3-chip-lg" style="display:none;">btn-lg ×</span>
+          </div>
+
+          <div class="crow-list">
+            <div class="crow-item" id="row-btn-danger">
+              <span class="crow-name">btn-danger</span>
+              <span class="crow-meta">
+                <span class="crow-badge" id="badge-danger" style="display:none;">PODGLĄD</span>
+                <span class="crow-group">Przyciski</span>
+              </span>
+            </div>
+            <div class="crow-item" id="row-btn-success">
+              <span class="crow-name">btn-success</span>
+              <span class="crow-meta">
+                <span class="crow-badge" id="badge-success" style="display:none;">PODGLĄD</span>
+                <span class="crow-group">Przyciski</span>
+              </span>
+            </div>
+            <div class="crow-item">
+              <span class="crow-name">btn-outline-primary</span>
+              <span class="crow-meta"><span class="crow-group">Przyciski</span></span>
+            </div>
+            <div class="crow-item" id="row-btn-lg">
+              <span class="crow-name">btn-lg</span>
+              <span class="crow-meta">
+                <span class="crow-badge" id="badge-lg" style="display:none;">DODANO</span>
+                <span class="crow-group">Rozmiar</span>
+              </span>
+            </div>
+            <div class="crow-item">
+              <span class="crow-name">rounded-pill</span>
+              <span class="crow-meta"><span class="crow-group">Obramowanie</span></span>
+            </div>
+          </div>
+
+          <div class="tb-status done" id="s3-tb-status">Kliknij klasę — konflikty podmienią się automatycznie</div>
+        </aside>
+
+        <div class="s3-right">
+          <div class="s3-preview-area">
+            <div class="pv-toolbar">
+              <div class="pv-toolbar-left">
+                <span class="pv-title">Podgląd elementu</span>
+                <span class="pv-hint">· Bootstrap z wtyczki</span>
+              </div>
+              <span class="pv-mode-pill">🛠 Zaznaczony element</span>
+            </div>
+
+            <div class="s3-preview-body">
+              <div class="s3-live-badge" id="s3-live-badge">Zaznaczono &lt;button&gt;</div>
+              <div class="s3-card-scale">
+                <div class="card shadow-sm">
+                  <div class="card-header fw-semibold">Licznik</div>
+                  <div class="card-body">
+                    <p class="mb-3">Kliknięto 0 razy.</p>
+                    <button type="button" id="btn-kliknij" class="btn btn-primary">Kliknij</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="s3-code-strip">
+            <div class="s3-code-label">src/App.jsx · linia 12 (aktualizacja na żywo + Ctrl+Z)</div>
+            <div class="s3-code-line" id="s3-code-line"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="designer-sel-box" id="s3-sel-box"></div>
+  </section>
+
+  <!-- SCENE 4: GROUNDED CAPABILITIES -->
+  <section class="scene" id="scene-4">
+    <div class="s4-header" id="s4-header">
+      <div class="stage-pill"><span class="s1-dot"></span> Gotowe do pracy</div>
+      <h2 class="s4-title">Zero konfiguracji. Działa offline.</h2>
+    </div>
+
+    <div class="s4-grid">
+      <article class="spec-card" id="s4-c1">
+        <div class="spec-num blue">36 + 9</div>
+        <h3 class="spec-heading">36 elementów i 9 importów</h3>
+        <p class="spec-body">Układ, przyciski, formularze, karty i nawigacja z wbudowanym Bootstrap 5.3.9 i Bootstrap Icons 1.13.2.</p>
+      </article>
+
+      <article class="spec-card" id="s4-c2">
+        <div class="spec-num green">0 CDN</div>
+        <h3 class="spec-heading">100% offline w .vsix</h3>
+        <p class="spec-body">esbuild działa lokalnie w paczce. Gdy brak pakietu npm, wtyczka kopiuje style do src/assets/bootstrap/.</p>
+      </article>
+
+      <article class="spec-card" id="s4-c3">
+        <div class="spec-num keycap">Ctrl+Alt+H</div>
+        <h3 class="spec-heading">Ukrywanie do zrzutów</h3>
+        <p class="spec-body">Jednym skrótem chowasz i przywracasz ikonę, przybornik i podglądy bez przeładowania okna.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- SCENE 5: BRAND OUTRO -->
+  <section class="scene" id="scene-5">
+    <div class="s5-aura-blue" id="s5-aura-blue"></div>
+    <div class="s5-aura-red" id="s5-aura-red"></div>
+    <div class="s5-content">
+      <div class="s5-logo-card" id="s5-logo">
+        <img src="../../media/logo.jpg" alt="ZSERN Bootstrap Suggestioner">
+      </div>
+      <h2 class="s5-title" id="s5-title">Bootstrap Suggestioner</h2>
+      <div class="s5-id-pill" id="s5-id">ZSERN-Enterprises.bootstrap-suggestioner</div>
+      <p class="s5-meta" id="s5-meta">Visual Studio Code Marketplace · Free · Licencja MIT</p>
+    </div>
+    <div class="s5-credit">Music: Sascha Ende, ende.app (CC BY 4.0)</div>
+  </section>
+
+  <!-- Shared Pointer Cursor -->
+  <svg class="cursor-svg" id="cursor" viewBox="0 0 28 28" fill="none">
+    <path d="M5 3L23 14.2L14.2 16.5L10.2 25L5 3Z" fill="#ffffff" stroke="#0f172a" stroke-width="2.2" stroke-linejoin="round"/>
+  </svg>
+</div>
+
+<script>
+(function () {
+  var RMS = [];
+  window.__SCENE_READY__ = false;
+
+  fetch("../work/rms.json")
+    .then(function (r) { return r.ok ? r.json() : []; })
+    .then(function (data) { RMS = Array.isArray(data) ? data : []; })
+    .catch(function () { RMS = []; })
+    .finally(function () { window.__SCENE_READY__ = true; });
+
+  function clamp(v, min, max) { return v < min ? min : (v > max ? max : v); }
+  function prog(t, a, b) { return clamp((t - a) / (b - a), 0, 1); }
+  function easeOutCubic(x) { return 1 - Math.pow(1 - clamp(x, 0, 1), 3); }
+  function easeInOutCubic(x) {
+    x = clamp(x, 0, 1);
+    return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  }
+  function easeOutBack(x) {
+    x = clamp(x, 0, 1);
+    var c1 = 1.70158, c3 = c1 + 1;
+    return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+  }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+
+  function mkCodeLine(num, html, cls) {
+    return '<div class="cl' + (cls ? ' ' + cls : '') + '"><span class="ln">' + num + '</span><span>' + html + '</span></div>';
+  }
+
+  function renderAppCode(dropped, highlightElapsed) {
+    var baseBefore = [
+      mkCodeLine(1, '<span class="kw">import</span> <span class="pun">{</span> <span class="attr">useState</span> <span class="pun">}</span> <span class="kw">from</span> <span class="str">\'react\'</span><span class="pun">;</span>'),
+      mkCodeLine(2, '<span class="kw">import</span> <span class="str">\'./App.css\'</span><span class="pun">;</span>'),
+      mkCodeLine(3, '<span class="kw">import</span> <span class="comp">Card</span> <span class="kw">from</span> <span class="str">\'./components/Card.jsx\'</span><span class="pun">;</span>'),
+      mkCodeLine(4, ''),
+      mkCodeLine(5, '<span class="kw">export default function</span> <span class="fn">App</span><span class="pun">() {</span>'),
+      mkCodeLine(6, '  <span class="kw">const</span> <span class="pun">[</span><span class="attr">count</span><span class="pun">,</span> <span class="fn">setCount</span><span class="pun">] =</span> <span class="fn">useState</span><span class="pun">(</span><span class="num">0</span><span class="pun">);</span>'),
+      mkCodeLine(7, '  <span class="kw">return</span> <span class="pun">(</span>'),
+      mkCodeLine(8, '    <span class="tag">&lt;div</span> <span class="attr">className</span><span class="pun">=</span><span class="str">"container py-3"</span><span class="tag">&gt;</span>'),
+      mkCodeLine(9, '      <span class="tag">&lt;h1</span> <span class="attr">className</span><span class="pun">=</span><span class="str">"app-title"</span><span class="tag">&gt;</span><span class="txt">Przykładowa aplikacja</span><span class="tag">&lt;/h1&gt;</span>'),
+      mkCodeLine(10, '      <span class="tag">&lt;</span><span class="comp">Card</span> <span class="attr">title</span><span class="pun">=</span><span class="str">"Licznik"</span><span class="tag">&gt;</span>'),
+      mkCodeLine(11, '        <span class="tag">&lt;p&gt;</span><span class="txt">Kliknięto {count} razy.</span><span class="tag">&lt;/p&gt;</span>'),
+      mkCodeLine(12, '        <span class="tag">&lt;button</span> <span class="attr">className</span><span class="pun">=</span><span class="str">"btn btn-primary"</span>'),
+      mkCodeLine(13, '          <span class="attr">onClick</span><span class="pun">={() =&gt;</span> <span class="fn">setCount</span><span class="pun">(</span><span class="attr">c</span> <span class="pun">=&gt;</span> <span class="attr">c</span> <span class="pun">+</span> <span class="num">1</span><span class="pun">)}&gt;</span>'),
+      mkCodeLine(14, '          <span class="txt">Kliknij</span>'),
+      mkCodeLine(15, '        <span class="tag">&lt;/button&gt;</span>'),
+    ];
+    if (!dropped) {
+      return baseBefore.concat([
+        mkCodeLine(16, '      <span class="tag">&lt;/</span><span class="comp">Card</span><span class="tag">&gt;</span>'),
+        mkCodeLine(17, '    <span class="tag">&lt;/div&gt;</span>'),
+        mkCodeLine(18, '  <span class="pun">);</span>'),
+        mkCodeLine(19, '<span class="pun">}</span>'),
+      ]).join('');
+    }
+    var hl = highlightElapsed < 2.2 ? 'inserted' : '';
+    return baseBefore.concat([
+      mkCodeLine(16, '        <span class="tag">&lt;div</span> <span class="attr">className</span><span class="pun">=</span><span class="str">"alert alert-primary"</span> <span class="attr">role</span><span class="pun">=</span><span class="str">"alert"</span><span class="tag">&gt;</span>', hl),
+      mkCodeLine(17, '          <span class="txt">Informacja dla użytkownika.</span>', hl),
+      mkCodeLine(18, '        <span class="tag">&lt;/div&gt;</span>', hl),
+      mkCodeLine(19, '      <span class="tag">&lt;/</span><span class="comp">Card</span><span class="tag">&gt;</span>'),
+      mkCodeLine(20, '    <span class="tag">&lt;/div&gt;</span>'),
+      mkCodeLine(21, '  <span class="pun">);</span>'),
+      mkCodeLine(22, '<span class="pun">}</span>'),
+    ]).join('');
+  }
+
+  function centerOf(el) {
+    var r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, rect: r };
+  }
+
+  function showCursorAt(x, y, pressed) {
+    var cur = document.getElementById('cursor');
+    cur.style.display = 'block';
+    var sc = pressed ? 0.85 : 1;
+    cur.style.left = x + 'px';
+    cur.style.top = y + 'px';
+    cur.style.transform = 'scale(' + sc + ')';
+  }
+
+  window.renderAt = function (t, rmsOverride) {
+    var frameIdx = Math.min(RMS.length - 1, Math.max(0, Math.round(t * 30)));
+    var rms = typeof rmsOverride === 'number' ? rmsOverride : (RMS[frameIdx] !== undefined ? RMS[frameIdx] : 0.35);
+
+    // Subtle audio-reactive ambient glows
+    var gb = document.getElementById('glow-blue');
+    var gr = document.getElementById('glow-red');
+    gb.style.opacity = String(0.65 + rms * 0.35);
+    gb.style.transform = 'scale(' + (1 + rms * 0.09).toFixed(4) + ')';
+    gr.style.opacity = String(0.55 + rms * 0.40);
+    gr.style.transform = 'scale(' + (1 + rms * 0.08).toFixed(4) + ')';
+
+    // Hide all scenes & shared overlays by default (strictly display: none)
+    var s1 = document.getElementById('scene-1');
+    var s2 = document.getElementById('scene-2');
+    var s3 = document.getElementById('scene-3');
+    var s4 = document.getElementById('scene-4');
+    var s5 = document.getElementById('scene-5');
+    s1.style.display = 'none';
+    s2.style.display = 'none';
+    s3.style.display = 'none';
+    s4.style.display = 'none';
+    s5.style.display = 'none';
+    document.getElementById('cursor').style.display = 'none';
+    document.getElementById('s2-drop-box').style.display = 'none';
+    document.getElementById('s2-drop-tag').style.display = 'none';
+    document.getElementById('s2-drag-ghost').style.display = 'none';
+    document.getElementById('s3-sel-box').style.display = 'none';
+
+    // ================= SCENE 1: 0.00 -> 3.70 =================
+    if (t < 3.70) {
+      s1.style.display = 'flex';
+      var out1 = t > 3.50 ? 1 - easeInOutCubic(prog(t, 3.50, 3.69)) : 1;
+      s1.style.opacity = String(out1);
+      s1.style.transform = 'scale(' + lerp(0.97, 1, out1) + ')';
+
+      var pLogos = easeOutBack(prog(t, 0.12, 0.65));
+      var logos = document.getElementById('s1-logos');
+      logos.style.opacity = String(clamp(prog(t, 0.10, 0.45), 0, 1));
+      logos.style.transform = 'translateY(' + lerp(26, 0, pLogos) + 'px) scale(' + lerp(0.88, 1, pLogos) + ')';
+      document.getElementById('s1-logo-box').style.boxShadow =
+        '0 22px 60px rgba(0,0,0,0.55), 0 0 ' + Math.round(28 + rms * 36) + 'px rgba(209,0,31,' + (0.18 + rms * 0.25).toFixed(2) + ')';
+
+      var pEye = easeOutCubic(prog(t, 0.55, 0.95));
+      var eye = document.getElementById('s1-eyebrow');
+      eye.style.opacity = String(pEye);
+      eye.style.transform = 'translateY(' + lerp(16, 0, pEye) + 'px)';
+
+      // Major beat-locked headline // beat-locked: 1.60s
+      var pTitle = easeOutCubic(prog(t, 1.48, 1.84));
+      var title = document.getElementById('s1-title');
+      title.style.opacity = String(pTitle);
+      title.style.transform = 'translateY(' + lerp(32, 0, pTitle) + 'px)';
+
+      var pSub = easeOutCubic(prog(t, 1.66, 2.02));
+      var sub = document.getElementById('s1-sub');
+      sub.style.opacity = String(pSub);
+      sub.style.transform = 'translateY(' + lerp(20, 0, pSub) + 'px)';
+      return;
+    }
+
+    // ================= SCENE 2: 3.70 -> 10.01 =================
+    if (t < 10.01) {
+      s2.style.display = 'flex';
+      var enter2 = easeOutCubic(prog(t, 3.70, 4.02));
+      var exit2 = t > 9.84 ? 1 - easeInOutCubic(prog(t, 9.84, 10.00)) : 1;
+      var vis2 = Math.min(enter2, exit2);
+      s2.style.opacity = String(vis2);
+
+      var win2 = document.getElementById('s2-win');
+      win2.style.transform = 'translateY(' + lerp(28, 0, enter2) + 'px) scale(' + lerp(0.975, 1, enter2) + ')';
+
+      var dropped = t >= 6.34;
+      document.getElementById('s2-code').innerHTML = renderAppCode(dropped, t - 6.34);
+
+      var alertItem = document.getElementById('item-alert');
+      alertItem.className = 'tb-item' + (t >= 4.08 && t < 4.23 ? ' hovered' : (t >= 4.23 && t < 6.34 ? ' grabbed' : ''));
+
+      var dropWrap = document.getElementById('dropped-alert-wrap');
+      if (dropped) {
+        var pop = easeOutCubic(prog(t, 6.31, 6.54));
+        dropWrap.style.display = 'block';
+        dropWrap.style.overflow = 'visible';
+        dropWrap.style.maxHeight = 'none';
+        dropWrap.style.opacity = String(Math.max(0.45, pop));
+        dropWrap.style.transform = 'translateY(' + lerp(10, 0, pop) + 'px) scale(' + lerp(0.96, 1, pop) + ')';
+      } else {
+        dropWrap.style.display = 'none';
+      }
+
+      var tbStatus = document.getElementById('s2-tb-status');
+      var edRight = document.getElementById('s2-ed-right');
+      if (dropped) {
+        tbStatus.textContent = 'Dodano Alert wewnątrz <div.card-body>';
+        tbStatus.className = 'tb-status done';
+        edRight.innerHTML = '<span class="ed-save-pill">● Zapisano src/App.jsx · esbuild</span>';
+      } else if (t >= 5.35) {
+        tbStatus.textContent = 'Upuść wewnątrz <div.card-body>';
+        tbStatus.className = 'tb-status';
+        edRight.innerHTML = 'Podgląd gotowy';
+      } else {
+        tbStatus.textContent = 'Przeciągnij element na podgląd…';
+        tbStatus.className = 'tb-status';
+        edRight.innerHTML = 'Podgląd gotowy';
+      }
+
+      // Cursor & Drag ghost kinematics only after window settles (>= 4.02s)
+      if (t >= 4.02 && t <= 9.84) {
+        var pItem = centerOf(alertItem);
+        var cardDrop = document.getElementById('card-body-drop');
+        var rCard = cardDrop.getBoundingClientRect();
+        var dropTarget = { x: rCard.left + rCard.width * 0.62, y: rCard.top + rCard.height * 0.72 };
+
+        var cx = pItem.x, cy = pItem.y, pressed = false;
+        if (t < 4.23) {
+          var p0 = easeInOutCubic(prog(t, 4.02, 4.20));
+          cx = lerp(pItem.x - 45, pItem.x + 20, p0);
+          cy = lerp(pItem.y + 40, pItem.y, p0);
+        } else if (t < 5.80) {
+          // Smooth flight across editor to Card.body // beat-locked target: 5.80s
+          var p1 = easeInOutCubic(prog(t, 4.23, 5.80));
+          var ctrlX = (pItem.x + dropTarget.x) / 2;
+          var ctrlY = pItem.y - 120;
+          cx = (1 - p1) * (1 - p1) * (pItem.x + 20) + 2 * (1 - p1) * p1 * ctrlX + p1 * p1 * dropTarget.x;
+          cy = (1 - p1) * (1 - p1) * pItem.y + 2 * (1 - p1) * p1 * ctrlY + p1 * p1 * dropTarget.y;
+          pressed = true;
+        } else if (t < 6.34) {
+          cx = dropTarget.x;
+          cy = dropTarget.y;
+          pressed = true;
+        } else {
+          var p2 = easeOutCubic(prog(t, 6.34, 6.95));
+          cx = lerp(dropTarget.x, dropTarget.x + 110, p2);
+          cy = lerp(dropTarget.y, dropTarget.y + 65, p2);
+        }
+
+        // Exact drop zone overlay around card-body // beat-locked: 5.80s -> drop at 6.34s
+        if (t >= 5.35 && t < 6.34) {
+          var dbox = document.getElementById('s2-drop-box');
+          var dtag = document.getElementById('s2-drop-tag');
+          dbox.style.display = 'block';
+          dbox.style.left = rCard.left + 'px';
+          dbox.style.top = rCard.top + 'px';
+          dbox.style.width = rCard.width + 'px';
+          dbox.style.height = rCard.height + 'px';
+
+          dtag.style.display = 'block';
+          dtag.style.left = (rCard.left + 8) + 'px';
+          dtag.style.top = (rCard.top - 34) + 'px';
+        }
+
+        if (t >= 4.23 && t < 6.34) {
+          var ghost = document.getElementById('s2-drag-ghost');
+          ghost.style.display = 'flex';
+          ghost.style.left = (cx + 16) + 'px';
+          ghost.style.top = (cy + 14) + 'px';
+        }
+
+        showCursorAt(cx, cy, pressed);
+      }
+      return;
+    }
+
+    // ================= SCENE 3: KLASY PANEL (10.01 -> 14.76) =================
+    if (t < 14.76) {
+      s3.style.display = 'flex';
+      var enter3 = easeOutCubic(prog(t, 10.01, 10.22));
+      var exit3 = t > 14.60 ? 1 - easeInOutCubic(prog(t, 14.60, 14.75)) : 1;
+      s3.style.opacity = String(Math.min(enter3, exit3));
+
+      var win3 = document.getElementById('s3-win');
+      win3.style.transform = 'translateY(' + lerp(24, 0, enter3) + 'px) scale(' + lerp(0.98, 1, enter3) + ')';
+
+      var btn = document.getElementById('btn-kliknij');
+      var selCode = document.getElementById('s3-sel-code');
+      var chipVar = document.getElementById('s3-chip-variant');
+      var chipLg = document.getElementById('s3-chip-lg');
+      var rDanger = document.getElementById('row-btn-danger');
+      var rSuccess = document.getElementById('row-btn-success');
+      var rLg = document.getElementById('row-btn-lg');
+      var bDanger = document.getElementById('badge-danger');
+      var bSuccess = document.getElementById('badge-success');
+      var bLg = document.getElementById('badge-lg');
+      var liveBadge = document.getElementById('s3-live-badge');
+      var codeLine = document.getElementById('s3-code-line');
+
+      rDanger.className = 'crow-item';
+      rSuccess.className = 'crow-item';
+      rLg.className = 'crow-item';
+      bDanger.style.display = 'none';
+      bSuccess.style.display = 'none';
+      bLg.style.display = 'none';
+      chipLg.style.display = 'none';
+
+      var clsStr = 'btn btn-primary';
+      if (t >= 11.06 && t < 11.88) {
+        // Hover btn-danger
+        clsStr = 'btn btn-danger';
+        btn.className = 'btn btn-danger';
+        rDanger.className = 'crow-item hovered';
+        bDanger.style.display = 'inline-block';
+        chipVar.textContent = 'btn-primary ×';
+        chipVar.className = 'bs-chip';
+        selCode.textContent = '<button.btn.btn-primary>';
+        liveBadge.textContent = 'Podgląd na żywo: +btn-danger −btn-primary';
+        liveBadge.style.background = '#991b1b';
+      } else if (t >= 12.12 && t < 12.65) {
+        // Hover btn-success
+        clsStr = 'btn btn-success';
+        btn.className = 'btn btn-success';
+        rSuccess.className = 'crow-item hovered';
+        bSuccess.style.display = 'inline-block';
+        bSuccess.textContent = 'PODGLĄD';
+        bSuccess.className = 'crow-badge';
+        chipVar.textContent = 'btn-primary ×';
+        chipVar.className = 'bs-chip';
+        selCode.textContent = '<button.btn.btn-primary>';
+        liveBadge.textContent = 'Podgląd na żywo: +btn-success −btn-primary';
+        liveBadge.style.background = '#0f5132';
+      } else if (t >= 12.65 && t < 13.18) {
+        // Clicked btn-success // beat-locked: 12.65s
+        clsStr = 'btn btn-success';
+        btn.className = 'btn btn-success';
+        rSuccess.className = 'crow-item applied';
+        bSuccess.style.display = 'inline-block';
+        bSuccess.textContent = 'AKTYWNA';
+        bSuccess.className = 'crow-badge ok';
+        chipVar.textContent = 'btn-success ×';
+        chipVar.className = 'bs-chip swapped';
+        selCode.textContent = '<button.btn.btn-success>';
+        liveBadge.textContent = 'Podmieniono btn-primary → btn-success';
+        liveBadge.style.background = '#198754';
+      } else if (t >= 13.18) {
+        // Clicked btn-lg
+        clsStr = 'btn btn-success btn-lg';
+        btn.className = 'btn btn-success btn-lg';
+        rSuccess.className = 'crow-item applied';
+        bSuccess.style.display = 'inline-block';
+        bSuccess.textContent = 'AKTYWNA';
+        bSuccess.className = 'crow-badge ok';
+        rLg.className = 'crow-item applied';
+        bLg.style.display = 'inline-block';
+        chipVar.textContent = 'btn-success ×';
+        chipVar.className = 'bs-chip swapped';
+        chipLg.style.display = 'inline-flex';
+        selCode.textContent = '<button.btn.btn-success.btn-lg>';
+        liveBadge.textContent = 'Dodano +btn-lg · zapisano App.jsx';
+        liveBadge.style.background = '#0d6efd';
+      } else {
+        btn.className = 'btn btn-primary';
+        chipVar.textContent = 'btn-primary ×';
+        chipVar.className = 'bs-chip';
+        selCode.textContent = '<button.btn.btn-primary>';
+        liveBadge.textContent = t >= 10.54 ? 'Zaznaczono <button.btn.btn-primary>' : 'Kliknij element w podglądzie';
+        liveBadge.style.background = '#0f172a';
+      }
+
+      if (t >= 12.88 && t < 13.18) {
+        rLg.className = 'crow-item hovered';
+      }
+
+      var codeClsAttr = (t >= 12.65) ? 'btn btn-success' + (t >= 13.18 ? ' btn-lg' : '') : 'btn btn-primary';
+      codeLine.style.borderColor = t >= 12.65 ? '#198754' : '#2f3644';
+      codeLine.style.background = t >= 12.65 ? 'rgba(25, 135, 84, 0.10)' : '#1e1e1e';
+      codeLine.innerHTML =
+        '<span class="tag">&lt;button</span> <span class="attr">className</span><span class="pun">=</span>' +
+        '<span class="str">"' + codeClsAttr + '"</span> ' +
+        '<span class="attr">onClick</span><span class="pun">={...}&gt;</span><span class="txt">Kliknij</span><span class="tag">&lt;/button&gt;</span>';
+
+      // Selection box + cursor after enter3 settles (>= 10.22s)
+      if (t >= 10.22 && t <= 14.60) {
+        var bRect = btn.getBoundingClientRect();
+        if (t >= 10.54) {
+          var selBox = document.getElementById('s3-sel-box');
+          selBox.style.display = 'block';
+          selBox.style.left = bRect.left + 'px';
+          selBox.style.top = bRect.top + 'px';
+          selBox.style.width = bRect.width + 'px';
+          selBox.style.height = bRect.height + 'px';
+        }
+
+        var cBtn = { x: bRect.left + bRect.width * 0.55, y: bRect.top + bRect.height * 0.55 };
+        var cDanger = centerOf(rDanger);
+        var cSuccess = centerOf(rSuccess);
+        var cLg = centerOf(rLg);
+
+        var sx = cBtn.x, sy = cBtn.y, spressed = false;
+        if (t < 10.54) {
+          var q0 = easeOutCubic(prog(t, 10.22, 10.54));
+          sx = lerp(cBtn.x + 80, cBtn.x, q0);
+          sy = lerp(cBtn.y + 50, cBtn.y, q0);
+        } else if (t < 11.06) {
+          var q1 = easeInOutCubic(prog(t, 10.62, 11.06));
+          sx = lerp(cBtn.x, cDanger.x - 40, q1);
+          sy = lerp(cBtn.y, cDanger.y, q1);
+        } else if (t < 12.12) {
+          var q2 = easeInOutCubic(prog(t, 11.82, 12.12));
+          sx = lerp(cDanger.x - 40, cSuccess.x - 40, q2);
+          sy = lerp(cDanger.y, cSuccess.y, q2);
+        } else if (t < 12.82) {
+          sx = cSuccess.x - 40;
+          sy = cSuccess.y;
+          spressed = (t >= 12.60 && t <= 12.74);
+        } else if (t < 13.18) {
+          var q3 = easeInOutCubic(prog(t, 12.82, 13.14));
+          sx = lerp(cSuccess.x - 40, cLg.x - 40, q3);
+          sy = lerp(cSuccess.y, cLg.y, q3);
+        } else {
+          sx = cLg.x - 40;
+          sy = cLg.y;
+          spressed = (t >= 13.16 && t <= 13.28);
+        }
+        showCursorAt(sx, sy, spressed);
+      }
+      return;
+    }
+
+    // ================= SCENE 4: BENTO SPECS (14.76 -> 17.91) =================
+    if (t < 17.91) {
+      s4.style.display = 'flex';
+      var exit4 = t > 17.74 ? 1 - easeInOutCubic(prog(t, 17.74, 17.90)) : 1;
+      s4.style.opacity = String(exit4);
+
+      var pHdr = easeOutCubic(prog(t, 14.76, 15.10));
+      var hdr = document.getElementById('s4-header');
+      hdr.style.opacity = String(pHdr);
+      hdr.style.transform = 'translateY(' + lerp(24, 0, pHdr) + 'px)';
+
+      // // beat-grid: card 1 at 15.28s, card 2 at 15.81s, card 3 at 16.34s
+      var starts = [15.20, 15.73, 16.26];
+      for (var i = 0; i < 3; i++) {
+        var cardEl = document.getElementById('s4-c' + (i + 1));
+        var pc = easeOutCubic(prog(t, starts[i], starts[i] + 0.34));
+        cardEl.style.opacity = String(pc);
+        cardEl.style.transform = 'translateY(' + lerp(36, 0, pc) + 'px) scale(' + lerp(0.94, 1, pc) + ')';
+      }
+      return;
+    }
+
+    // ================= SCENE 5: OUTRO PAYOFF (17.91 -> 20.50) =================
+    s5.style.display = 'flex';
+    s5.style.opacity = '1';
+
+    var a5b = document.getElementById('s5-aura-blue');
+    var a5r = document.getElementById('s5-aura-red');
+    a5b.style.transform = 'scale(' + (1 + rms * 0.08).toFixed(4) + ')';
+    a5r.style.transform = 'scale(' + (1 + rms * 0.08).toFixed(4) + ')';
+
+    var pL5 = easeOutBack(prog(t, 17.91, 18.28));
+    var s5Logo = document.getElementById('s5-logo');
+    s5Logo.style.opacity = String(clamp(prog(t, 17.91, 18.08), 0, 1));
+    s5Logo.style.transform = 'scale(' + lerp(0.84, 1, pL5) + ')';
+
+    var pT5 = easeOutCubic(prog(t, 17.91, 18.18));
+    var s5Title = document.getElementById('s5-title');
+    s5Title.style.opacity = String(pT5);
+    s5Title.style.transform = 'translateY(' + lerp(22, 0, pT5) + 'px)';
+
+    var pI5 = easeOutCubic(prog(t, 17.94, 18.22));
+    var s5Id = document.getElementById('s5-id');
+    s5Id.style.opacity = String(pI5);
+    s5Id.style.transform = 'translateY(' + lerp(16, 0, pI5) + 'px)';
+
+    var pM5 = easeOutCubic(prog(t, 17.98, 18.26));
+    var s5Meta = document.getElementById('s5-meta');
+    s5Meta.style.opacity = String(pM5);
+    s5Meta.style.transform = 'translateY(' + lerp(12, 0, pM5) + 'px)';
+  };
+})();
+</script>
+</body>
+</html>
