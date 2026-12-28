@@ -2,7 +2,7 @@
   "name": "bootstrap-suggestioner",
   "displayName": "Bootstrap Suggestioner",
   "description": "Ikona w pasku bocznym z podglądem komponentu React i przybornikiem Bootstrapa: przeciągaj gotowe elementy do kodu lub na podgląd, jak w projektancie WPF.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "ZSERN-Enterprises",
   "license": "MIT",
   "icon": "media/icon.png",
