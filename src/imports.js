@@ -178,4 +178,48 @@ function applyImportPlan(fileName, plan) {
   }
 }
 
-module.exports = { planImport, applyImportPlan, codeStyle, isInstalled, bundledCopy, importStatement };
+/**
+ * Plans adding named imports (e.g. useState) from a module (default 'react') to a file:
+ * merges them into an existing `import … { … } from 'react'`, adds `{ … }` after a default import
+ * (`import React from 'react'`), or adds a new import line after the import block.
+ * @returns {{ already: boolean, names: string[], insert?: { offset: number, text: string } }}
+ */
+function planNamedImports({ text, fileName, names, from = 'react' }) {
+  const wanted = [...new Set(names || [])];
+  if (!wanted.length) return { already: true, names: [] };
+  const style = codeStyle(text);
+  let decls = [];
+  try {
+    decls = parseSource(text, fileName).program.body.filter((n) => n.type === 'ImportDeclaration' && n.importKind !== 'type');
+  } catch {
+    decls = [];
+  }
+  const same = decls.filter((d) => d.source.value === from);
+  const have = new Set();
+  for (const d of same) {
+    for (const sp of d.specifiers) {
+      if (sp.type === 'ImportSpecifier' && sp.importKind !== 'type') have.add(sp.local.name);
+    }
+  }
+  const missing = wanted.filter((n) => !have.has(n));
+  if (!missing.length) return { already: true, names: [] };
+
+  const withNamed = same.find((d) => d.specifiers.some((sp) => sp.type === 'ImportSpecifier'));
+  if (withNamed) {
+    const last = withNamed.specifiers.filter((sp) => sp.type === 'ImportSpecifier').pop();
+    return { already: false, names: missing, insert: { offset: last.end, text: ', ' + missing.join(', ') } };
+  }
+  const withDefault = same.find((d) => d.specifiers.length === 1 && d.specifiers[0].type === 'ImportDefaultSpecifier');
+  if (withDefault) {
+    return { already: false, names: missing, insert: { offset: withDefault.specifiers[0].end, text: ', { ' + missing.join(', ') + ' }' } };
+  }
+  const statement = importStatement(from, '{ ' + missing.join(', ') + ' }', style);
+  const scan = scanImports(text, fileName);
+  let insert;
+  if (scan.lastEnd !== undefined) insert = { offset: scan.lastEnd, text: style.eol + statement };
+  else if (scan.directiveEnd !== undefined) insert = { offset: scan.directiveEnd, text: style.eol + statement };
+  else insert = { offset: 0, text: statement + style.eol + (text.startsWith('\n') || text.startsWith('\r\n') || !text ? '' : style.eol) };
+  return { already: false, names: missing, insert };
+}
+
+module.exports = { planNamedImports, planImport, applyImportPlan, codeStyle, isInstalled, bundledCopy, importStatement };
